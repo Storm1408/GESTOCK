@@ -1,3 +1,10 @@
+# Gestock 1.4.3
+
+- Modo noite e modo claro com preferência guardada no dispositivo. Remoção da barra de menus do Windows.
+- Alertas de stock e validade na Administração e ao iniciar sessão, com limites por material.
+- Notas de encomenda por fornecedor, edição e reemissão com numeração anual NE 0001/XX.
+- Documentos A4 com o brasão, a fénix, marca de água, divisórias vermelhas e paginação.
+
 # Gestock 1.4.2
 
 - Logótipo da fénix e novos fundos em cinzento claro, vermelho e branco no ecrã de bloqueio e nas janelas da aplicação.

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https://*.supabase.co;">
+  <script src="theme.js"></script>
   <title>Gestock</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="design.css">
@@ -16,6 +17,7 @@
   <script defer src="password-gate.js"></script>
 <script defer src="renderer.js"></script>
 <script defer src="portal.js"></script>
+<script defer src="orders.js"></script>
 <link rel="stylesheet" href="stock.css"><link rel="stylesheet" href="identity.css"><link rel="stylesheet" href="portal.css"></head>
 <body>
   <span class="creator-credit">By: $torm</span>
@@ -31,6 +33,7 @@
       <button class="nav-item" id="openStock">Gestão de stocks</button><div class="sidebar-bottom">
         <div class="connection-dot" id="connectionDot"></div>
         <div><strong id="connectionText">Modo local</strong><small id="userText">Configura o acesso online</small></div>
+        <button type="button" class="theme-toggle" aria-label="Modo noite"></button>
       </div>
     </aside>
     <main class="main">
@@ -76,6 +79,7 @@
   <dialog id="requestDialog"><span class="creator-credit">By: $torm</span><form id="requestForm"><div class="dialog-head"><h2>Sugerir novo item</h2><button type="button" class="icon-btn" id="closeRequest">×</button></div><label>Nome do item<input id="requestName" maxlength="120" required></label><label>Nome de spawn<input id="requestSpawn" maxlength="120" required></label><label>Justificação<textarea id="requestReason" maxlength="500"></textarea></label><div class="dialog-actions"><button type="submit" class="btn btn-primary">Enviar pedido</button></div></form></dialog><dialog id="authDialog" aria-label="Iniciar sessão no Gestock">
     <span class="creator-credit">By: $torm</span>
     <div class="auth-stage">
+      <button type="button" class="theme-toggle" aria-label="Modo noite"></button>
       <div class="login-brand brand-lockup"><img src="assets/identity/gestock-logo-fenix-transparente.png" alt=""><strong>Gestock</strong><span>GESTÃO DE ARMAZENAMENTOS</span></div>
       <form id="authForm" method="dialog" class="login-card">
         <div class="login-heading"><h2>Iniciar sessão</h2><p>Posto Médico · Armazém de Saúde</p></div>
@@ -96,5 +100,10 @@
   <dialog id="createUserDialog" aria-labelledby="createUserTitle"><span class="creator-credit">By: $torm</span><form id="createUserForm"><div class="dialog-head"><h2 id="createUserTitle">Criar utilizador</h2><button type="button" class="icon-btn" id="closeCreateUser" aria-label="Fechar">×</button></div><label>Username<input id="createUserUsername" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="40" required placeholder="Ex.: storm"></label><p class="readonly-hint">3 a 40 letras, números, ponto, _, $ ou -. O login não distingue maiúsculas de minúsculas.</p><label>Email<input id="createUserEmail" type="email" autocomplete="off" maxlength="254" required></label><label>Palavra-passe<input id="createUserPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required></label><label>Cargo<select id="createUserRole"><option value="user">Utilizador</option><option value="moderator">Moderador</option><option value="admin">Administrador</option></select></label><p id="createUserMessage" class="form-message" role="status" aria-live="polite"></p><div class="dialog-actions"><button type="submit" class="btn btn-primary" id="createUserSubmit">Criar utilizador</button></div></form></dialog>
   <dialog id="imageViewerDialog" aria-labelledby="imageViewerTitle"><span class="creator-credit">By: $torm</span><div class="dialog-panel"><div class="dialog-head"><h2 id="imageViewerTitle">Imagem do item</h2><button type="button" class="icon-btn" id="closeImageViewer" aria-label="Fechar imagem">×</button></div><img id="imageViewerImage" alt=""></div></dialog>
   <div id="toast" role="status" class="toast" popover="manual"></div>
-<dialog id="stockDialog"><button type="button" id="closeStock" class="btn">Fechar</button><h2>Gestock · Gestão de stocks</h2><p id="stockStatus" role="status"></p><div id="stockContent"></div></dialog><dialog id="firstPasswordDialog" aria-labelledby="firstPasswordTitle"><form id="firstPasswordForm"><h2 id="firstPasswordTitle">Define a tua palavra-passe</h2><p>No primeiro acesso tens de substituir a palavra-passe inicial. O Supabase exige pelo menos 6 caracteres.</p><label>Nova palavra-passe<input name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required></label><label>Confirmar palavra-passe<input name="confirmation" type="password" autocomplete="new-password" minlength="6" maxlength="128" required></label><p id="firstPasswordMessage" role="status"></p><div class="dialog-actions"><button type="button" id="firstPasswordSignOut" class="btn btn-secondary">Terminar sessão</button><button type="submit" class="btn btn-primary">Guardar e continuar</button></div></form></dialog><dialog id="stockAlertsDialog" aria-labelledby="stockAlertsTitle"><button type="button" id="closeStockAlerts" class="btn">Fechar</button><h2 id="stockAlertsTitle">Alertas de stock</h2><div id="stockAlertsContent"></div></dialog></body>
+<dialog id="stockDialog"><button type="button" id="closeStock" class="btn">Fechar</button><h2>Gestock · Gestão de stocks</h2><p id="stockStatus" role="status"></p><div id="stockContent"></div></dialog><dialog id="firstPasswordDialog" aria-labelledby="firstPasswordTitle"><form id="firstPasswordForm"><h2 id="firstPasswordTitle">Define a tua palavra-passe</h2><p>No primeiro acesso tens de substituir a palavra-passe inicial. O Supabase exige pelo menos 6 caracteres.</p><label>Nova palavra-passe<input name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required></label><label>Confirmar palavra-passe<input name="confirmation" type="password" autocomplete="new-password" minlength="6" maxlength="128" required></label><p id="firstPasswordMessage" role="status"></p><div class="dialog-actions"><button type="button" id="firstPasswordSignOut" class="btn btn-secondary">Terminar sessão</button><button type="submit" class="btn btn-primary">Guardar e continuar</button></div></form></dialog><dialog id="stockAlertsDialog" aria-labelledby="stockAlertsTitle"><button type="button" id="closeStockAlerts" class="btn">Fechar</button><h2 id="stockAlertsTitle">Alertas de stock</h2><div id="stockAlertsContent"></div></dialog><dialog id="ordersDialog" aria-labelledby="ordersTitle">
+  <button type="button" class="btn" id="closeOrders">Fechar</button>
+  <h2 id="ordersTitle">Encomendas</h2>
+  <p id="ordersStatus" role="status"></p>
+  <div id="ordersBody"></div>
+</dialog></body>
 </html>

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, ipcMain, shell, dialog, powerMonitor } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, ipcMain, shell, dialog, powerMonitor } = require('electron');
 const path = require('node:path');
 const { autoUpdater } = require('electron-updater');
 const { createUpdateService } = require('./updates');
@@ -32,6 +32,7 @@ function createWindow() {
   });
 }
 app.whenReady().then(() => {
+  if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
   createWindow();
   updates.start();
   powerMonitor.on('resume', () => updates.resume());
@@ -72,11 +73,12 @@ ipcMain.handle('reports:save',async(event,report)=>{
  if(!event.senderFrame||!event.senderFrame.url.startsWith('file:')||path.resolve(fileURLToPath(event.senderFrame.url))!==path.resolve(__dirname,'index.html'))throw Error('Origem inválida.');
  const {buildReportHTML}=require('./reports');const fs=require('node:fs/promises');
  const logo='data:image/png;base64,'+(await fs.readFile(path.join(__dirname,'assets/identity/gestock-logo-fenix-transparente.png'))).toString('base64');
- const html=buildReportHTML(report,logo);
- const result=await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender),{title:'Guardar relatório PDF',defaultPath:'Gestock-'+report.kind+'-'+new Date().toISOString().slice(0,10)+'.pdf',filters:[{name:'PDF',extensions:['pdf']}]});
+ const crest='data:image/png;base64,'+(await fs.readFile(path.join(__dirname,'assets/identity/brasao-bvm.png'))).toString('base64');
+ const html=buildReportHTML(report,logo,crest);
+ const result=await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender),{title:'Guardar relatório PDF',defaultPath:report.kind==='order'?'Gestock-'+report.number.replace(/[ /]/g,'-')+'-v'+report.revision+'.pdf':'Gestock-'+report.kind+'-'+new Date().toISOString().slice(0,10)+'.pdf',filters:[{name:'PDF',extensions:['pdf']}]});
  if(result.canceled||!result.filePath)return {cancelled:true};
  const output=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
  try{output.webContents.setWindowOpenHandler(()=>({action:'deny'}));await output.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));await output.webContents.executeJavaScript('Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))');
- const pdf=await output.webContents.printToPDF({printBackground:true,preferCSSPageSize:true,displayHeaderFooter:true,headerTemplate:'<span></span>',footerTemplate:'<div style="font-size:8px;color:#65735b;width:100%;padding:0 45px;display:flex;justify-content:space-between"><span>Gestock | Todos os direitos reservados aos Bombeiros Voluntários de Montijo ©</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>'});
+ const pdf=await output.webContents.printToPDF({printBackground:true,preferCSSPageSize:true,displayHeaderFooter:false});
  await fs.writeFile(result.filePath,pdf);return {cancelled:false};}finally{output.destroy();}
 });

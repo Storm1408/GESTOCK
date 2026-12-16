@@ -84,5 +84,20 @@ assert.equal(movements.length,3);
 assert(movements.every(m=>m.actor===ids.mod));
 assert.equal((await db.query('select count(*)::int n from gestock_restock_runs')).rows[0].n,1);
 assert.equal((await db.query("select has_function_privilege('anon','public.gestock_alerts()','EXECUTE') allowed")).rows[0].allowed,false);
+await db.exec(fs.readFileSync('supabase/migrations/20261216000100_gestock_alerts.sql','utf8'));
+await deny('mod','select gestock_alerts()');
+await deny('user','select gestock_alerts()');
+await db.exec("update gestock_batches set central=0,medical=0; update gestock_products set central_minimum=null");
+assert.deepEqual(await alerts('admin'),{minimums:[],expiries:[]});
+await as('admin','select gestock_material_plan($1,null,10,8,20)',[p]);
+assert.equal((await alerts('dev')).minimums[0].available,'0');
+await db.query(`insert into gestock_batches(product_id,lot,expiry,central,medical) values
+ ($1,'Limite',((now() at time zone 'Europe/Lisbon')::date+interval '1 month')::date,0,1),
+ ($1,'Depois',((now() at time zone 'Europe/Lisbon')::date+interval '1 month')::date+1,11,0)`,[p]);
+assert.deepEqual((await alerts('admin')).expiries.map(x=>x.lot),['Limite']);
+assert.deepEqual((await alerts('admin')).minimums,[]);
+await db.exec("update gestock_batches set central=10 where lot='Depois'");
+assert.equal((await alerts('admin')).minimums[0].available,'10');
+await require('./tests-orders.cjs')({db,as,deny,p,second});
 console.log('Gestock 1.4.1 SQL passed: suppliers, scoped access, alert thresholds, ordered atomic restock and safe retries.');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

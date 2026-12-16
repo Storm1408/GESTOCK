@@ -34,7 +34,7 @@
   }else if(page==='receive'){
    body=`<h3>Entrada de material</h3><form class="transfer-form receive-form" data-operation="transfer">${picker()}<input type="hidden" name="p_kind" value="receive"><label>Lote<input name="p_lot" maxlength="120" required></label><label>Validade<input name="p_expiry" type="date" required></label>${quantity('p_quantity',false,true)}<button class="btn btn-primary">Registar entrada</button></form>`;
   }else if(page==='reports'){
-   body=`<h3>Relatórios PDF</h3><p>Listas de conferência com materiais, quantidades e espaço de verificação.</p><form id="pdfReportForm"><label>Relatório<select name="kind"><option value="consume">Saídas de material</option><option value="replenish">Reposições efetuadas</option><option value="medical">Stock do Posto Médico</option><option value="inventory">Inventário do Armazém de Saúde</option><option value="receive">Entradas de material</option></select></label><label>Desde<input type="date" name="start"></label><label>Até<input type="date" name="end"></label><button class="btn btn-primary">Gerar PDF</button><p class="report-period-note">O período aplica-se a movimentos; os relatórios de stock mostram a quantidade atual.</p></form>`;
+   body=`<h3>Relatórios PDF</h3>${isAdmin()?'<button type="button" class="btn btn-secondary" id="newOrder">Nota de encomenda</button>':''}<p>Listas de conferência com materiais, quantidades e espaço de verificação.</p><form id="pdfReportForm"><label>Relatório<select name="kind"><option value="consume">Saídas de material</option><option value="replenish">Reposições efetuadas</option><option value="medical">Stock do Posto Médico</option><option value="inventory">Inventário do Armazém de Saúde</option><option value="receive">Entradas de material</option></select></label><label>Desde<input type="date" name="start"></label><label>Até<input type="date" name="end"></label><button class="btn btn-primary">Gerar PDF</button><p class="report-period-note">O período aplica-se a movimentos; os relatórios de stock mostram a quantidade atual.</p></form>`;
   }else if(page==='movements'){
    body='<h3>Movimentos registados</h3>'+table(['Data','Operação','Material','Quantidade','Utilizador'],s.movements.map(m=>{const b=s.batches.find(b=>b.id===m.batch_id),p=product(b?.product_id);return `<tr><td>${esc(new Date(m.created_at).toLocaleString('pt-PT'))}</td><td>${esc({consume:'Saída',receive:'Entrada',replenish:'Reposição'}[m.kind])}</td><td>${esc(p?.name||'Material')}</td><td>${m.quantity}</td><td>${esc((m.username||m.actor||'').toUpperCase())}</td></tr>`;}));
   }else if(page==='add'){
@@ -78,10 +78,11 @@
     <label>Fornecedor<select name="p_supplier"><option value="">Sem fornecedor</option>
       ${data.planning.suppliers.map(s=>`<option value="${esc(s.id)}"${s.id===p.supplier_id?' selected':''}>${esc(s.name)}</option>`).join('')}
     </select></label>
-    <label>Mínimo no Armazém<input type="number" name="p_minimum" min="0" max="2147483647" placeholder="Sem alerta" value="${esc(p.central_minimum)}"></label>
+    <label>Quantidade de alerta no Armazém<input type="number" name="p_minimum" min="0" max="2147483647" placeholder="Sem alerta" value="${esc(p.central_minimum)}"></label>
     <label>Quantidade exigida no Posto Médico<input type="number" name="p_target" min="0" max="999" required value="${esc(p.target)}"></label>
     <label>Ordem de reposição<input type="number" name="p_order" min="1" max="9999" required value="${esc(p.restock_order)}"></label>
-    <small class="form-hint">Os números mais baixos aparecem primeiro. A quantidade 0 deixa o material sem objetivo de reposição.</small>
+    <small class="form-hint">O alerta surge quando o stock válido é igual ou inferior ao limite. Deixa em branco para desativar ou indica 0 para avisar apenas quando esgotar.</small>
+    <small class="form-hint">Na ordem de reposição, os números mais baixos aparecem primeiro. A quantidade 0 deixa o material sem objetivo de reposição.</small>
     <button class="btn btn-primary">Guardar configuração</button>
   </form>`;
  }

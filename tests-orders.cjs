@@ -1,0 +1,34 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {buildReportHTML} = require('./reports');
+module.exports = async function testOrders({db,as,deny,p,second}) {
+  await db.exec(fs.readFileSync('supabase/migrations/20261216000200_gestock_orders.sql','utf8'));
+  const company = (await as('admin',"select gestock_supplier(null,'Saúde <Teste>','Ana','','') id"))[0].id;
+  await as('admin','select gestock_material_plan($1,$2,10,8,20)',[p,company]);
+  const sql='select gestock_save_order($1,$2,$3,$4) result';
+  const lines=[{id:p,quantity:4,unit:'caixas'}];
+  const args=(items=lines,id=crypto.randomUUID(),rev=0)=>[id,company,rev,JSON.stringify(items)];
+  const save=async (...input)=>(await as('admin',sql,args(...input)))[0].result;
+  await deny('mod',sql,args());
+  await deny('user','select gestock_orders_data()');
+  await deny('admin','select * from gestock_orders');
+  for(const items of [[],[...lines,...lines],...[{id:second},{quantity:0},{unit:'outro'},{quantity:1.5}].map(change=>[{...lines[0],...change}])])
+    await deny('admin',sql,args(items));
+  const first=await save();
+  const year=new Date().toLocaleString('pt-PT',{timeZone:'Europe/Lisbon',year:'2-digit'});
+  assert.equal(first.number,'NE 0001/'+year);
+  assert.equal((await save()).number,'NE 0002/'+year);
+  await as('admin','select gestock_material_plan($1,$2,10,8,20)',[second,company]);
+  const changed=await save([{id:second,quantity:1.5,unit:'litros'}],first.id,1);
+  assert.equal(changed.number,first.number);
+  assert.equal(changed.revision,2);
+  assert.equal(changed.items[0].id,second);
+  await deny('admin',sql,args(lines,first.id,1));
+  const html=buildReportHTML({...changed,kind:'order',rows:changed.items});
+  for(const text of ['Saúde &lt;Teste&gt;',first.number,'1,5','>L</td>','A.H.B.V. MONTIJO','Ligaduras','Versão 2'])assert(html.includes(text),text);
+  assert(!html.includes('Compressas'));
+  await db.exec('update gestock_orders set order_year=order_year-1');
+  assert.equal((await save()).number,'NE 0001/'+year);
+  assert.equal((await as('dev','select gestock_orders_data() data'))[0].data.orders.length,3);
+  console.log('Order permissions, annual sequence, edits and PDF template passed.');
+};

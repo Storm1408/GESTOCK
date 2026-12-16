@@ -26,35 +26,50 @@
     document.getElementById('stockAlertsContent').append(heading, wrapper);
   }
 
-  window.addEventListener('gestock:session', async () => {
-    const id = session?.user.id;
-    if (!id || document.getElementById('appShell').hidden) {
-      checkedUser = undefined;
-      checkGeneration++;
-      if (dialog.open) dialog.close();
-      return;
-    }
-    if (id === checkedUser || !['developer', 'admin', 'moderator'].includes(role) || !canPermission('read')) return;
+
+  const content = document.getElementById('stockAlertsContent');
+  const allowed = () => isAdmin() && canPermission('read') && !document.getElementById('appShell').hidden;
+  function reset() {
+    checkedUser = undefined;
+    checkGeneration++;
+    if (dialog.open) dialog.close();
+    content.replaceChildren();
+  }
+
+  async function check(manual) {
+    if (!allowed()) return reset();
+    const id = session.user.id;
+    if (!manual && id === checkedUser) return;
+    if (checkedUser !== id) reset();
     checkedUser = id;
     const ticket = ++checkGeneration;
+    const current = () => ticket === checkGeneration && allowed() && session.user.id === id;
     try {
       const { data, error } = await client.rpc('gestock_alerts');
-      if (ticket !== checkGeneration || id !== session?.user.id ||
-          !['developer', 'admin', 'moderator'].includes(role) || !canPermission('read')) return;
+      if (!current()) return;
       if (error) throw new Error(error.message);
-      if (!data.expiries.length && !data.minimums.length) return;
-      document.getElementById('stockAlertsContent').replaceChildren();
+      const empty = !data.expiries.length && !data.minimums.length;
+      if (empty && !manual) return;
+      document.getElementById('stockAlertsTitle').textContent = manual ? 'ALERTAS' : 'NOVOS ALERTAS';
+      content.replaceChildren();
+      if (empty) content.textContent = 'Não existem alertas ativos.';
       const format = value => BigInt(value).toLocaleString('pt-PT');
-      addTable('Lotes vencidos ou a vencer nos próximos 30 dias',
+      addTable('Stock baixo ou esgotado · Armazém de Saúde',
+        ['Material', 'Marca', 'Disponível', 'Limite de alerta'],
+        data.minimums.map(item => [item.name, item.brand, format(item.available), format(item.minimum)]));
+      addTable('Lotes vencidos ou a vencer no próximo mês',
         ['Material', 'Marca', 'Lote', 'Validade', 'Armazém', 'Posto Médico'],
         data.expiries.map(lot => [lot.name, lot.brand, lot.lot, lot.expiry.split('-').reverse().join('/'),
           format(lot.central), format(lot.medical)]));
-      addTable('Materiais perto ou abaixo do mínimo no Armazém de Saúde',
-        ['Material', 'Marca', 'Disponível', 'Mínimo'],
-        data.minimums.map(item => [item.name, item.brand, format(item.available), format(item.minimum)]));
       if (!dialog.open) dialog.showModal();
+      dialog.scrollTop = 0;
     } catch {
-      if (ticket === checkGeneration && session?.user.id === id) notify('Não foi possível consultar os alertas de stock.');
+      if (current()) notify('Não foi possível consultar os alertas de stock.');
     }
+  }
+  window.addEventListener('gestock:session', () => check(false));
+  window.addEventListener('gestock:alerts', () => check(true));
+  window.addEventListener('gestock:render', () => {
+    if (checkedUser && (!allowed() || checkedUser !== session.user.id)) reset();
   });
 })();
