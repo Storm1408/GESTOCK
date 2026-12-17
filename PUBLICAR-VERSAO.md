@@ -8,4 +8,4 @@ Configurar nas Variables ou Secrets do repositório: GESTOCK_SUPABASE_URL e GEST
 
 Para novas versões: atualizar package.json e package-lock.json, testar, atualizar as notas, sincronizar o código e criar a tag vX.Y.Z sobre esse commit. A tag tem de corresponder à versão exata do package.json. O workflow também admite execução manual com uma tag existente. Aplicar primeiro eventuais migrações do servidor que a nova versão exija.
 
-O instalador tem sempre o nome Gestock.exe (e Gestock.exe.blockmap). A versão fica na tag, em latest.yml e no canto inferior direito da aplicação, sem integrar o nome do programa.
+O instalador chama-se Gestock-Setup.exe e o ficheiro associado Gestock-Setup.exe.blockmap. A aplicação instalada mantém o nome Gestock.exe. Os nomes têm de ser distintos porque o desinstalador anterior encerra processos pelo nome. A versão fica na tag, em latest.yml e no canto inferior direito da aplicação.

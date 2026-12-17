@@ -23,11 +23,22 @@
 #materialPlanForm .form-hint { grid-column: 1 / -1; color: var(--muted); }
 #stockContent [data-history-view] { color: #78d2f4; }
 #stockAlertsDialog {
+  box-sizing: border-box;
+  padding: clamp(16px, 3vw, 26px);
   width: min(920px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow: auto;
 }
-#closeStockAlerts { float: right; }
-#stockAlertsContent { clear: both; }
+#stockAlertsDialog[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px 16px;
+}
+#stockAlertsTitle { grid-area: 1 / 1; margin: 0; }
+#closeStockAlerts { grid-area: 1 / 2; }
+#stockAlertsContent { grid-column: 1 / -1; min-width: 0; }
+#stockAlertsContent h3 { margin: 0 0 12px; }
+#stockAlertsContent .stock-scroll + h3 { margin-top: 24px; }
 #stockAlertsContent .stock-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
 #stockAlertsContent table { min-width: 490px; }

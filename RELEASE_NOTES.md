@@ -1,3 +1,9 @@
+# Gestock 1.4.4
+
+- O instalador passa a chamar-se Gestock-Setup.exe para evitar conflitos com o processo Gestock.exe durante a atualização.
+- A janela de alertas tem margens ajustáveis e espaçamento entre as tabelas.
+- As notificações respeitam os temas claro e escuro.
+
 # Gestock 1.4.3
 
 - Modo noite e modo claro com preferência guardada no dispositivo. Remoção da barra de menus do Windows.

@@ -2,6 +2,10 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const root=path.resolve(__dirname,'..');const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json')));
 const lock=JSON.parse(fs.readFileSync(path.join(root,'package-lock.json')));
 assert.equal(pkg.version,lock.version);assert.equal(pkg.version,lock.packages[''].version);
+// The previous NSIS uninstaller closes running processes by executable name.
+const installer=pkg.build.artifactName.replace('${ext}','exe').replace('${version}',pkg.version);
+const executable=(pkg.build.executableName || pkg.build.productName)+'.exe';
+assert.notEqual(installer.toLowerCase(),executable.toLowerCase(),'Installer and app must have different filenames');
 for(const file of ['main.js','preload.js','renderer.js','branding.js','access.js','updates.js','stock.js','portal.js','orders.js','theme.js','planning.js','password-gate.js','reports.js','app-config.js'])new vm.Script(fs.readFileSync(path.join(root,file),'utf8'),{filename:file});
 const config=JSON.parse(fs.readFileSync(path.join(root,'update-config.json')));
 assert.equal(config.provider,'github');

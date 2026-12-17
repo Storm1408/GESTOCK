@@ -25,7 +25,20 @@ dialog:not(#authDialog){background:#151d18;border-color:#465a49;box-shadow:0 30p
 #authForm.login-card{width:min(430px,100%);padding:26px 28px;background:#101a14ed;border:1px solid #405244;border-radius:15px;box-shadow:0 22px 70px #0006}
 .login-heading h2{font-size:23px;color:var(--text)}.login-heading p{color:var(--muted)}#authDialog label.login-field{border-color:#3a4d40;background:#0b140ef0}#authDialog label.login-field:focus-within{border-color:var(--gold);box-shadow:0 0 0 2px #e4c44f12}.field-icon,.password-toggle{color:#8ea995}
 .login-divider{color:var(--muted)}.login-divider::before,.login-divider::after{background:#34473a}.login-access{border-color:#334a39;background:#14241a80;color:#c1d1c1}.login-access svg{color:#b5ad63}.login-access p span{color:#91a895}.login-motto{color:#9bb099;letter-spacing:2px}.login-motto span{color:var(--gold)}
-#authMessage{color:#f1c481}.toast[data-type=success]{background:#143923;border-color:#509569;color:#d7f1dd}.toast[data-type=info]{background:#273120;border-color:#9c9144;color:#eee9cb}
+#authMessage{color:#f1c481}
+#toast[popover] {
+  background: light-dark(#fff, #242c39);
+  color: light-dark(#272c34, #edf1f7);
+  border: 1px solid light-dark(#c5cad3, #536075);
+  border-inline-start: 4px solid light-dark(#b71932, #ff8da1);
+  box-shadow: 0 6px 24px light-dark(#161d3033, #0006);
+}
+#toast[data-type=success]::before { content: "✓"; margin-right: 8px; }
+#toast[data-type=error] {
+  background: light-dark(#fff1f3, #492538);
+  color: light-dark(#8e1428, #ffdae1);
+  border-color: light-dark(#b71932, #ff8da1);
+}
 @media(max-height:760px){.auth-stage{gap:10px;padding-top:18px;padding-bottom:18px}.brand-lockup img{width:94px}#authForm.login-card{padding:20px 26px}.login-motto{margin-top:6px}}
 @media(max-width:700px){.app-shell{display:block}.sidebar{width:100%;padding:14px;display:flex;flex-direction:row;flex-wrap:wrap;gap:4px}.brand{width:100%;padding:0 0 10px}.brand>div:last-child{display:block}.sidebar .nav-item{width:auto;min-width:44px;padding:8px 10px}.sidebar .nav-item span{display:inline}.sidebar .side-label,.category-list,.sidebar-bottom{display:none}.main{padding:22px 14px}.topbar{gap:12px}.brand-lockup img{width:94px}.auth-stage{padding:18px 16px}.brand-lockup>span{font-size:8px;letter-spacing:1.5px}}
 /* Installed version stays separate from the application name. */
