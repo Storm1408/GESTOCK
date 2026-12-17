@@ -30,14 +30,14 @@ dialog:not(#authDialog){background:#151d18;border-color:#465a49;box-shadow:0 30p
   background: light-dark(#fff, #242c39);
   color: light-dark(#272c34, #edf1f7);
   border: 1px solid light-dark(#c5cad3, #536075);
-  border-inline-start: 4px solid light-dark(#b71932, #ff8da1);
+  border-inline-start: 4px solid light-dark(#b71932, #ff6054);
   box-shadow: 0 6px 24px light-dark(#161d3033, #0006);
 }
 #toast[data-type=success]::before { content: "✓"; margin-right: 8px; }
 #toast[data-type=error] {
-  background: light-dark(#fff1f3, #492538);
-  color: light-dark(#8e1428, #ffdae1);
-  border-color: light-dark(#b71932, #ff8da1);
+  background: light-dark(#fff1f3, #581512);
+  color: light-dark(#8e1428, #fff5f2);
+  border-color: light-dark(#b71932, #ff6054);
 }
 @media(max-height:760px){.auth-stage{gap:10px;padding-top:18px;padding-bottom:18px}.brand-lockup img{width:94px}#authForm.login-card{padding:20px 26px}.login-motto{margin-top:6px}}
 @media(max-width:700px){.app-shell{display:block}.sidebar{width:100%;padding:14px;display:flex;flex-direction:row;flex-wrap:wrap;gap:4px}.brand{width:100%;padding:0 0 10px}.brand>div:last-child{display:block}.sidebar .nav-item{width:auto;min-width:44px;padding:8px 10px}.sidebar .nav-item span{display:inline}.sidebar .side-label,.category-list,.sidebar-bottom{display:none}.main{padding:22px 14px}.topbar{gap:12px}.brand-lockup img{width:94px}.auth-stage{padding:18px 16px}.brand-lockup>span{font-size:8px;letter-spacing:1.5px}}

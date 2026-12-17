@@ -21,7 +21,12 @@ const canEdit=()=>isAdmin();
 const canCreate=()=>canPermission('products');
 const canReview=()=>Boolean(session)&&['developer','admin','moderator'].includes(role);
 let requestsReady=false,showRequestArchive=false;
-const roleName=value=>({developer:'Developer',admin:'Administrador',moderator:'Moderador',user:'Utilizador'}[value]||'Utilizador');
+let sessionTitle='';
+const jobLabels={user:'Utilizador',warehouse_lead:'Responsável Armazém',pm_lead:'Responsável PM',section_lead:'Responsável Secção',section_coordinator:'Coordenador Secção'};
+const jobKey=(base,title)=>base==='developer'?'developer':({admin:'section_lead',moderator:'warehouse_lead'}[title||base]||title||base);
+const roleName=(base,title)=>base==='developer'?'Developer':jobLabels[jobKey(base,title)]||'Utilizador';
+const jobOptions=selected=>Object.entries(jobLabels).map(([key,label])=>'<option value="'+key+'"'+(key===selected?' selected':'')+'>'+label+'</option>').join('');
+$('createUserRole').innerHTML=jobOptions('user');
 const escapeHtml=(v='')=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const normalizeRow=r=>({id:r.id??crypto.randomUUID(),name:String(r.name??r.item_name??'').trim(),spawn:String(r.spawn??r.spawn_name??'').trim(),group_id:r.group_id??null,created_at:r.created_at??null,category:String(r.category??'').trim(),description:String(r.description??'').trim(),image_path:r.image_path??null});
 function notify(s,type='error'){
@@ -54,7 +59,7 @@ function render(){if(!canPermission('users')&&!canPermission('vehicles')){if($('
  renderDashboard();renderRequests();renderTrash();window.dispatchEvent(new Event('gestock:render'));}
 function renderGroupOptions(selected=null){$('itemGroupOptions').innerHTML=roots().map(g=>`<div class="option-root"><strong>▾ ${escapeHtml(g.name)}</strong>${children(g.id).map(c=>`<label class="group-option"><input type="checkbox" name="itemGroup" value="${escapeHtml(c.id)}" ${c.id===selected?'checked':''}><span>${escapeHtml(c.name)}</span></label>`).join('')||'<p class="muted">Sem subgrupos</p>'}</div>`).join('')||'<div class="group-empty">Cria primeiro um grupo principal e um subgrupo.</div>';}
 function renderGroupManager(){const counts=new Map(groups.map(g=>[g.id,items.filter(x=>groupMatches(x,g.id)).length]));$('newGroupParent').innerHTML='<option value="">Grupo principal</option>'+roots().map(g=>`<option value="${escapeHtml(g.id)}">Subgrupo de ${escapeHtml(g.name)}</option>`).join('');$('groupManagerList').innerHTML=roots().map(g=>`<div class="manager-root"><div class="group-manager-row"><span class="group-name">▣ <strong>${escapeHtml(g.name)}</strong> <small>(${counts.get(g.id)} itens)</small></span><button class="btn btn-secondary" data-rename="${escapeHtml(g.id)}">Editar</button><button class="btn btn-secondary" data-remove="${escapeHtml(g.id)}" ${children(g.id).length?'disabled':''}>Eliminar</button></div>${children(g.id).map(c=>`<div class="group-manager-row manager-child"><span class="group-name">↳ ${escapeHtml(c.name)} <small>(${counts.get(c.id)} itens)</small></span><button class="btn btn-secondary" data-rename="${escapeHtml(c.id)}">Editar</button><button class="btn btn-secondary" data-remove="${escapeHtml(c.id)}" ${counts.get(c.id)?'disabled':''}>Eliminar</button></div>`).join('')}</div>`).join('')||'<p class="muted">Sem grupos.</p>';}
-async function loadOnline(){if(!client||!session)return;await ensureSpawnVaultAccess();if(!session)return;const [g,i,r]=await Promise.all([client.from('groups').select('id,name,parent_id').order('name'),client.from('items').select('*').is('deleted_at',null).order('name'),client.from('user_roles').select('role').eq('user_id',session.user.id).maybeSingle()]);for(const x of [g,i,r])if(x.error)throw x.error;groups=g.data||[];items=(i.data||[]).map(x=>normalizeRow({...x,spawn:x.spawn_name}));role=r.data?.role||'user';const identity=await client.rpc('gestock_access_status');if(identity.error)throw identity.error;role=identity.data?.role||role;effectivePermissions=new Set(identity.data?.permissions||[]);const account=await client.from('spawnvault_accounts').select('username').eq('user_id',session.user.id).maybeSingle();if(account.error&&!['42P01','PGRST205'].includes(account.error.code))throw account.error;sessionUsername=account.data?.username||session.user.user_metadata?.username||session.user.email?.split('@')[0]||'';await Promise.all([loadFavorites(),loadRequests(),isAdmin()?loadTrash():Promise.resolve()]);await refreshImageUrls();render();updateConnection();}
+async function loadOnline(){if(!client||!session)return;await ensureSpawnVaultAccess();if(!session)return;const [g,i,r]=await Promise.all([client.from('groups').select('id,name,parent_id').order('name'),client.from('items').select('*').is('deleted_at',null).order('name'),client.from('user_roles').select('role').eq('user_id',session.user.id).maybeSingle()]);for(const x of [g,i,r])if(x.error)throw x.error;groups=g.data||[];items=(i.data||[]).map(x=>normalizeRow({...x,spawn:x.spawn_name}));role=r.data?.role||'user';const identity=await client.rpc('gestock_access_status');if(identity.error)throw identity.error;role=identity.data?.role||role;sessionTitle=identity.data?.job_title||'';effectivePermissions=new Set(identity.data?.permissions||[]);const account=await client.from('spawnvault_accounts').select('username').eq('user_id',session.user.id).maybeSingle();if(account.error&&!['42P01','PGRST205'].includes(account.error.code))throw account.error;sessionUsername=account.data?.username||session.user.user_metadata?.username||session.user.email?.split('@')[0]||'';await Promise.all([loadFavorites(),loadRequests(),isAdmin()?loadTrash():Promise.resolve()]);await refreshImageUrls();render();updateConnection();}
 async function refreshImageUrls(){
  imageUrls=new Map(); if(!client||!session)return;
  const withImages=items.filter(x=>x.image_path);
@@ -104,8 +109,8 @@ function exportCsv(){if(!isDeveloper())return notify('Apenas o Developer pode ex
 function parseCsv(text){const sep=(text.split(/\r?\n/,1)[0].match(/;/g)||[]).length>=(text.split(/\r?\n/,1)[0].match(/,/g)||[]).length?';':',';const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){field+='"';i++;}else if(c==='"')quoted=!quoted;else if(c===sep&&!quoted){row.push(field);field='';}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(v=>v.trim()))rows.push(row);row=[];field='';}else field+=c;}if(field||row.length){row.push(field);rows.push(row)}const headers=(rows.shift()||[]).map(s=>s.replace(/^\ufeff/,'').trim().toLowerCase());return rows.map(r=>Object.fromEntries(headers.map((h,i)=>[h,(r[i]||'').trim()]))).map(r=>({name:r.name||r.item||r.item_name,spawn:r.spawn||r.spawn_name,category:r.category||'',description:r.description||''})).filter(x=>x.name&&x.spawn);}
 async function importCsv(file){if(!file||!isDeveloper())return;try{const rows=parseCsv(await file.text());if(!rows.length)throw Error('CSV sem itens válidos.');const unknown=[...new Set(rows.map(r=>r.category).filter(n=>!groups.some(g=>g.parent_id&&g.name.toLocaleLowerCase('pt')===n.toLocaleLowerCase('pt'))))];if(unknown.length)throw Error(`Cria primeiro estes grupos: ${unknown.join(', ')||'(sem grupo)'}`);let n=0;for(const row of rows){const g=groups.find(g=>g.parent_id&&g.name.toLocaleLowerCase('pt')===row.category.toLocaleLowerCase('pt'));await saveItem(normalizeRow({...row,group_id:g.id}));n++;}notify(`${n} itens importados.`,'success')}catch(e){notify(`Erro na importação: ${e.message}`)}finally{$('importFile').value='';}}
 function showLogin(){$('appShell').hidden=true;if(!$('authDialog').open)$('authDialog').showModal();}
-function updateConnection(){const online=Boolean(client&&session);$('connectionDot').classList.toggle('online',online);$('connectionText').textContent=online?'Ligado à nuvem':(onlineConfigured()?'Sessão não iniciada':'Modo local');$('userText').textContent=session?.user?.email?`${(sessionUsername||session.user.email).toUpperCase()} · ${roleName(role)}`:(onlineConfigured()?'Clica para iniciar sessão':'Dados neste computador');$('syncPill').textContent=online?'Sincronizado':(onlineConfigured()?'Sem sessão':'Local');$('syncPill').classList.toggle('online-pill',online);}
-async function onSession(s){if(s?.user.id!==session?.user.id)view='dashboard';session=s;effectivePermissions=new Set();role='user';sessionUsername='';items=[];groups=[];favorites=new Set();requests=[];requestsReady=false;showRequestArchive=false;trash=[];imageUrls=new Map();if(realtimeChannel&&client){await client.removeChannel(realtimeChannel);realtimeChannel=null;}if(session){try{if(!await window.GestockPasswordGate.check()){window.dispatchEvent(new Event('gestock:session'));return;}await loadOnline();subscribeRealtime();$('appShell').hidden=false;if($('authDialog').open)$('authDialog').close();}catch(e){$('appShell').hidden=true;showLogin();$('authMessage').textContent=e.code==='SPAWNVAULT_BLOCKED'?e.message:`Erro de sincronização: ${e.message}`;}}else{render();showLogin()}updateConnection();window.dispatchEvent(new Event('gestock:session'));}
+function updateConnection(){const online=Boolean(client&&session);$('connectionDot').classList.toggle('online',online);$('connectionText').textContent=online?'Ligado à nuvem':(onlineConfigured()?'Sessão não iniciada':'Modo local');$('userText').textContent=session?.user?.email?`${(sessionUsername||session.user.email).toUpperCase()} · ${roleName(role,sessionTitle)}`:(onlineConfigured()?'Clica para iniciar sessão':'Dados neste computador');$('syncPill').textContent=online?'Sincronizado':(onlineConfigured()?'Sem sessão':'Local');$('syncPill').classList.toggle('online-pill',online);}
+async function onSession(s){if(s?.user.id!==session?.user.id)view='dashboard';session=s;effectivePermissions=new Set();role='user';sessionTitle='';sessionUsername='';items=[];groups=[];favorites=new Set();requests=[];requestsReady=false;showRequestArchive=false;trash=[];imageUrls=new Map();if(realtimeChannel&&client){await client.removeChannel(realtimeChannel);realtimeChannel=null;}if(session){try{if(!await window.GestockPasswordGate.check()){window.dispatchEvent(new Event('gestock:session'));return;}await loadOnline();subscribeRealtime();$('appShell').hidden=false;if($('authDialog').open)$('authDialog').close();}catch(e){$('appShell').hidden=true;showLogin();$('authMessage').textContent=e.code==='SPAWNVAULT_BLOCKED'?e.message:`Erro de sincronização: ${e.message}`;}}else{render();showLogin()}updateConnection();window.dispatchEvent(new Event('gestock:session'));}
 async function setupSupabase(){if(!onlineConfigured()){showLogin();$('authMessage').textContent='Configura o URL e a chave pública do Supabase no renderer.js.';return;}if(!window.supabase){notify('Não foi possível carregar o Supabase. Verifica a internet.');showLogin();updateConnection();return;}client=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{storage:sessionStore,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});const {data,error}=await client.auth.getSession();if(error)throw error;client.auth.onAuthStateChange((_event,s)=>{if(s?.access_token===session?.access_token)return;setTimeout(()=>onSession(s),0)});await onSession(data.session);}
 async function loadFavorites(){favorites=new Set();if(!session)return;const {data,error}=await client.from('item_favorites').select('item_id').eq('user_id',session.user.id);if(error)throw error;favorites=new Set((data||[]).map(x=>x.item_id));}
 async function toggleFavorite(id){if(!session)return;const had=favorites.has(id);const {error}=had?await client.from('item_favorites').delete().eq('user_id',session.user.id).eq('item_id',id):await client.from('item_favorites').insert({user_id:session.user.id,item_id:id});if(error)return notify(`Erro: ${error.message}`);had?favorites.delete(id):favorites.add(id);render();}
@@ -118,7 +123,18 @@ async function loadRequests(){
  }
  requestsReady=true;requests=data||[];
 }
-async function loadTrash(){const {data,error}=await client.from('items').select('*').not('deleted_at','is',null).order('deleted_at',{ascending:false}).limit(200);if(error)throw error;trash=data||[];}
+async function loadTrash(){
+ const id=session?.user.id;
+ if(!isAdmin())return;
+ const [legacy,bin]=await Promise.all([
+  client.from('items').select('id,name,spawn_name,deleted_at').not('deleted_at','is',null).order('deleted_at',{ascending:false}).limit(200),
+  client.rpc('gestock_bin')
+ ]);
+ if(session?.user.id!==id||!isAdmin())return;
+ trash=[...(bin.data||[]),...(legacy.data||[]).map(x=>({...x,kind:'catalog'}))].sort((a,b)=>Date.parse(b.deleted_at)-Date.parse(a.deleted_at));
+ trashIncomplete=Boolean(bin.error||legacy.error);
+}
+let trashIncomplete=false;
 function renderRequests(){
  $('requestMigrationHint').hidden=requestsReady;
  $('requestArchiveBtn').disabled=!requestsReady;
@@ -135,7 +151,16 @@ function renderRequests(){
   return '<div class="feature-row request-row"><div><strong>'+escapeHtml(r.name)+'</strong> <code>'+escapeHtml(r.spawn_name)+'</code><p class="muted">'+escapeHtml(r.reason||'Sem observações')+'</p><p>Pedido por: <strong>'+escapeHtml((r.requester_username||r.requested_by||'Conta removida').toUpperCase())+'</strong></p><small>'+escapeHtml(status[r.status]||r.status)+(pending?'':' · '+(r.status==='approved'?'Aceite':'Rejeitado')+' por: '+escapeHtml((r.reviewer_username||'Conta removida').toUpperCase()))+'</small></div><div class="request-actions">'+actions+'</div></div>';
  }).join('')||'<p class="muted panel-padding">'+(showRequestArchive?'O teu arquivo está vazio.':'Sem pedidos nesta lista.')+'</p>';
 }
-function renderTrash(){$('trashList').innerHTML=trash.map(x=>`<div class="feature-row"><strong>${escapeHtml(x.name)}</strong><code>${escapeHtml(x.spawn_name)}</code><button class="btn btn-secondary" data-restore="${escapeHtml(x.id)}">Restaurar</button></div>`).join('')||'<p class="muted panel-padding">Reciclagem vazia.</p>';}
+function renderTrash(){
+ const kinds={material:'Material',lot:'Lote',vehicle:'Veículo',supplier:'Fornecedor',order:'Encomenda',catalog:'Catálogo'};
+ const list=$('trashList');
+ if(!isAdmin()){list.replaceChildren();return;}
+ list.innerHTML=(trashIncomplete?'<p role="alert">Não foi possível consultar todos os registos. Volta a abrir a Reciclagem.</p>':'')+
+ trash.map(x=>`<article class="recycle-row"><div><small>${kinds[x.kind]} · ${x.deleted_at?escapeHtml(new Date(x.deleted_at).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'})):'Data desconhecida'} · ${escapeHtml(x.actor||'Utilizador desconhecido')}</small>
+ <strong>${escapeHtml(x.name)}</strong>${x.reason||x.spawn_name?`<span>${escapeHtml(x.reason||x.spawn_name)}</span>`:''}</div>
+ ${x.changed?'<span>Saldo alterado. Confirma o stock físico.</span>':`<button class="btn" data-restore="${escapeHtml(x.id)}">Restaurar</button>`}</article>`).join('')+
+ (!trash.length&&!trashIncomplete?'<p class="panel-padding">Reciclagem vazia.</p>':'');
+}
 async function reloadFeatures(){await Promise.all([loadFavorites(),loadRequests(),isAdmin()?loadTrash():Promise.resolve()]);render();}
 function subscribeRealtime(){if(!client||!session)return;realtimeChannel=client.channel('spawnvault-v22').on('postgres_changes',{event:'*',schema:'public',table:'items'},scheduleRefresh).on('postgres_changes',{event:'*',schema:'public',table:'groups'},scheduleRefresh).on('postgres_changes',{event:'*',schema:'public',table:'item_requests'},scheduleRefresh).subscribe();}
 function scheduleRefresh(){if(refreshPending)return;refreshPending=true;setTimeout(async()=>{refreshPending=false;if(!session)return;try{await loadOnline()}catch(e){notify(`Sincronização: ${e.message}`)}},650);}
@@ -174,17 +199,17 @@ if(window.spawnVault?.onBeforeClose){window.spawnVault.onBeforeClose(async()=>{
 
 async function loadAdminPanel(){
  if(!canPermission('users'))return;
- const [{data:users,error:ue},{data:audit,error:ae}]=await Promise.all([
+ const [{data:users,error:ue},{data:titles,error:te}]=await Promise.all([
    client.rpc('spawnvault_list_accounts'),
-   client.rpc('gestock_logs')
+   client.rpc('gestock_job_titles')
  ]);
- if(ue)throw ue;if(ae)throw ae;
- $('userManagerList').innerHTML=(users||[]).map(u=>`<div class="group-manager-row"><span class="group-name"><strong>${escapeHtml((u.username||'Username por configurar').toUpperCase())}</strong><small>${escapeHtml(u.email||u.user_id)} · ${escapeHtml(roleName(u.role))}</small></span><div class="account-controls"><input aria-label="Username de ${escapeHtml(u.email||u.user_id)}" data-username-input="${escapeHtml(u.user_id)}" value="${escapeHtml((u.username||'').toUpperCase())}" minlength="3" maxlength="40" autocomplete="off"><button type="button" class="btn btn-secondary" data-save-username="${escapeHtml(u.user_id)}">Guardar username</button><select aria-label="Cargo de ${escapeHtml(u.username||u.email||u.user_id)}" data-user-role="${escapeHtml(u.user_id)}">${u.role==='developer'?'<option value="developer" selected>Developer</option>':''}<option value="user" ${u.role==='user'?'selected':''}>Utilizador</option><option value="moderator" ${u.role==='moderator'?'selected':''}>Moderador</option><option value="admin" ${u.role==='admin'?'selected':''}>Administrador</option></select></div></div>`).join('')||'<p>Sem utilizadores.</p>';
- $('auditList').innerHTML=(audit||[]).map(a=>`<div class="audit-row"><strong>${escapeHtml(a.action)}</strong> · ${escapeHtml(a.item_name||'—')}<br><small>${escapeHtml(a.actor_email||'Sistema')} · ${escapeHtml(new Date(a.created_at).toLocaleString('pt-PT'))}</small></div>`).join('')||'<p>Sem alterações registadas.</p>';
+ if(ue)throw ue;if(te)throw te;
+ $('userManagerList').innerHTML=(users||[]).map(u=>`<div class="group-manager-row"><span class="group-name"><strong>${escapeHtml((u.username||'Username por configurar').toUpperCase())}</strong><small>${escapeHtml(u.email||u.user_id)} · ${escapeHtml(roleName(u.role,titles?.[u.user_id]))}</small></span><div class="account-controls"><input aria-label="Username de ${escapeHtml(u.email||u.user_id)}" data-username-input="${escapeHtml(u.user_id)}" value="${escapeHtml((u.username||'').toUpperCase())}" minlength="3" maxlength="40" autocomplete="off"><button type="button" class="btn btn-secondary" data-save-username="${escapeHtml(u.user_id)}">Guardar username</button><select aria-label="Cargo de ${escapeHtml(u.username||u.email||u.user_id)}" data-user-role="${escapeHtml(u.user_id)}">${u.role==='developer'?'<option value="developer" selected>Developer</option>':''}${jobOptions(jobKey(u.role,titles?.[u.user_id]))}</select></div></div>`).join('')||'<p>Sem utilizadores.</p>';
+
 }
 $('manageUsersBtn').addEventListener('click',async()=>{if(!canPermission('users')&&!canPermission('vehicles'))return;renderGroupManager();$('adminDialog').showModal();try{await loadAdminPanel()}catch(e){notify(`Erro no painel: ${e.message}`)}});
 $('closeAdmin').addEventListener('click',()=>$('adminDialog').close());
-$('userManagerList').addEventListener('change',async e=>{const el=e.target.closest('[data-user-role]');if(!el)return;if(!confirm('Alterar as permissões deste utilizador?')){await loadAdminPanel();return;}try{const {error}=await client.rpc('gestock_set_role',{p_user:el.dataset.userRole,p_role:el.value});if(error)throw error;await loadAdminPanel();notify('Permissões atualizadas.','success')}catch(err){notify(`Erro: ${err.message}`);await loadAdminPanel();}});
+$('userManagerList').addEventListener('change',async e=>{const el=e.target.closest('[data-user-role]');if(!el)return;if(!confirm('Alterar o cargo deste utilizador?')){await loadAdminPanel();return;}try{const {error}=await client.rpc('gestock_set_role',{p_user:el.dataset.userRole,p_role:el.value});if(error)throw error;await loadAdminPanel();notify('Cargo atualizado.','success')}catch(err){notify(`Erro: ${err.message}`);await loadAdminPanel();}});
 
 // Navegação, pedidos, reciclagem e atualização.
 $('navDashboard').addEventListener('click',()=>{view='dashboard';render()});
@@ -234,11 +259,27 @@ $('imageViewerDialog').addEventListener('close',()=>$('imageViewerImage').remove
 $('imageViewerImage').addEventListener('error',()=>notify('Não foi possível carregar a imagem. Tenta novamente.'));
 
 let pendingRequestId=null;
-$('trashList').addEventListener('click',async e=>{if(!isAdmin())return;const b=e.target.closest('[data-restore]');if(!b)return;const {error}=await client.from('items').update({deleted_at:null}).eq('id',b.dataset.restore);if(error)return notify(error.message);await loadOnline();notify('Item restaurado.','success');});
+$('trashList').addEventListener('click',async e=>{
+ const button=e.target.closest('[data-restore]');
+ if(!button||!isAdmin())return;
+ const entry=trash.find(x=>x.id===button.dataset.restore);
+ if(!entry||entry.changed||!confirm('Restaurar '+entry.name+'?'+(entry.kind==='lot'?' Confirma que a quantidade física corresponde à indicada.':'')))return;
+ button.disabled=true;
+ try{
+  if(entry.kind==='catalog'){
+   const {data,error}=await client.from('items').update({deleted_at:null}).eq('id',entry.id).eq('deleted_at',entry.deleted_at).select('id');
+   if(error||!data?.length)throw error||Error('Registo já alterado.');
+  }else{
+   const {error}=await client.rpc('gestock_restore',{p_id:entry.id});
+   if(error)throw error;
+  }
+  await loadOnline();notify('Registo restaurado.','success');
+ }catch(error){notify(error.message);button.disabled=false;}
+});
 $('checkUpdatesBtn').addEventListener('click',async()=>{const result=await window.spawnVault.checkUpdates();notify(result?.message||'Verificação iniciada.',result?.ok===false?'error':'info');});
 
 // Contas e usernames: só os administradores acedem a estas ações; o servidor volta a validar.
-$('newUserBtn').addEventListener('click',()=>{if(!canPermission('users'))return;$('createUserForm').reset();$('createUserMessage').textContent='';$('createUserDialog').showModal()});
+$('newUserBtn').addEventListener('click',()=>{if(!canPermission('users'))return;$('createUserForm').reset();$('createUserRole').disabled=!isDeveloper();$('createUserMessage').textContent='';$('createUserDialog').showModal()});
 $('closeCreateUser').addEventListener('click',()=>{if(!savingAccount)$('createUserDialog').close()});
 $('createUserDialog').addEventListener('cancel',e=>{if(savingAccount)e.preventDefault()});
 $('createUserDialog').addEventListener('close',()=>{$('createUserPassword').value=''});

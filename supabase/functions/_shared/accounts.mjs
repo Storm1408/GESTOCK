@@ -69,14 +69,16 @@ export function createAccountHandler(env){
     if(!usernamePattern.test(username))return respond(400,{error:'Username inválido: usa 3 a 40 letras, números, ponto, _, $ ou -.'});
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return respond(400,{error:'Indica um email válido.'});
     if(typeof password!=='string'||password.length<6||password.length>128)return respond(400,{error:'A palavra-passe deve ter entre 6 e 128 caracteres.'});
-    if(!['user','moderator','admin'].includes(role))return respond(400,{error:'Cargo inválido.'});
+    const groups=new Map([['user','user'],['moderator','moderator'],['admin','admin'],
+      ['section_lead','admin'],['section_coordinator','admin'],['warehouse_lead','moderator'],['pm_lead','moderator']]);
+    if(!groups.has(role))return respond(400,{error:'Cargo inválido.'});
     const existing=await api('/rest/v1/rpc/spawnvault_resolve_login',{login_username:username});
     if(!existing.ok)return respond(503,{error:'Aplica primeiro a migração v2.4.1 no Supabase.'});
     if(existing.data?.length)return respond(409,{error:'Já existe um utilizador com esse username.'});
     const reservedId=env.crypto.randomUUID();
     const reserved=await api('/rest/v1/rpc/gestock_reserve_account',{p_id:reservedId,p_creator:caller.data.id,p_username:username,p_role:role});
     if(!reserved.ok)return respond(400,{error:'Não foi possível reservar a conta. Verifica se o username já existe e se tens permissão para atribuir esse cargo.'});
-    const created=await api('/auth/v1/admin/users',{id:reservedId,email,password,email_confirm:true,user_metadata:{username},app_metadata:{spawnvault_created_by:caller.data.id,spawnvault_username:username,spawnvault_role:role}});
+    const created=await api('/auth/v1/admin/users',{id:reservedId,email,password,email_confirm:true,user_metadata:{username},app_metadata:{spawnvault_created_by:caller.data.id,spawnvault_username:username,spawnvault_role:groups.get(role)}});
     if(!created.ok){
      await api('/rest/v1/rpc/gestock_cancel_reservation',{p_id:reservedId});
      if(created.data?.code==='weak_password')return respond(400,{error:'A palavra-passe não cumpre a política do Supabase. Usa pelo menos 6 caracteres.'});

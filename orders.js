@@ -54,7 +54,8 @@
         <td>${new Date(order.created_at).toLocaleDateString('pt-PT',{timeZone:'Europe/Lisbon'})}</td>
         <td>${esc(order.supplier.name)}</td><td>${order.items.length}</td>
         <td><button class="btn" data-edit="${order.id}">Editar</button>
-        <button class="btn" data-pdf="${order.id}">Gerar PDF</button></td></tr>`).join('')}</tbody></table>`
+        <button class="btn" data-pdf="${order.id}">Gerar PDF</button>
+        <button class="btn" data-archive="${order.id}">Reciclar</button></td></tr>`).join('')}</tbody></table>`
         : '<p>Ainda não existem encomendas.</p>');
     dialog.scrollTop = 0;
   }
@@ -112,6 +113,21 @@
     }
   }
 
+  async function archive(order){
+    if (!order || !confirm('Mover '+order.number+' para a Reciclagem? O número continua reservado.')) return;
+    const token=generation;
+    saving=true;
+    body.inert=$('closeOrders').disabled=true;
+    try {
+      const {error}=await client.rpc('gestock_archive_order',{p_id:order.id,p_revision:order.revision});
+      if(token!==generation)return;
+      if(error)throw error;
+      data.orders=data.orders.filter(o=>o.id!==order.id);
+      list();
+      status.textContent='Encomenda movida para a Reciclagem.';
+    }catch(error){if(token===generation)status.textContent=error.message;}
+    finally{saving=false;body.inert=$('closeOrders').disabled=false;}
+  }
   async function pdf(order) {
     const token = generation;
     try {
@@ -128,6 +144,7 @@
     if ('new' in action) edit();
     if ('list' in action) open(false);
     if (action.edit) edit(data.orders.find(o=>o.id===action.edit));
+    if (action.archive) archive(data.orders.find(o=>o.id===action.archive));
     if (action.pdf) pdf(data.orders.find(o=>o.id===action.pdf));
   });
   body.addEventListener('submit',async e=>{

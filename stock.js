@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const names={read:'Consultar materiais',receive:'Registar entradas',consume:'Registar saídas',replenish:'Repor o Posto Médico',products:'Adicionar materiais',reports:'Gerar relatórios',vehicles:'Gerir veículos',images:'Gerir imagens e editar materiais',stock:'Gerir material',users:'Gerir utilizadores',remove_medical_lot:'Eliminar lotes no Posto Médico',remove_central_lot:'Eliminar lotes no Armazém de Saúde'};
  const svg={eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>'};
- const roles={developer:'Developer',admin:'Administrador',moderator:'Moderador',user:'Utilizador'};
+ const roles={developer:'Developer',admin:'Responsável Secção / Coordenador Secção',moderator:'Responsável Armazém / Responsável PM',user:'Utilizador'};
  let restockRequest=null;
  let data=null,page='medical',busy=false,generation=0,actor=null,cart=[],request=crypto.randomUUID(),imageURLs=new Map(),invalidProducts=new Set();
  const canRemove=where=>Boolean(data)&&(['developer','admin'].includes(data.role)||(where==='medical'&&data.role==='moderator'))&&can('remove_'+where+'_lot');
@@ -14,14 +14,14 @@
  function picker(){return `<div class="material-picker"><label>Nome do material<input type="search" data-product-search autocomplete="off" placeholder="Escreve para pesquisar…" required aria-autocomplete="list" aria-expanded="false"></label><input type="hidden" name="p_product"><div class="material-suggestions" role="listbox" aria-label="Materiais sugeridos" hidden></div><p class="selection-hint">Seleciona um dos materiais sugeridos.</p></div>`;}
  function table(headers,rows){return `<div class="stock-scroll"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${headers.length}">Sem registos.</td></tr>`}</tbody></table></div>`;}
  function render(){
-  const s=data;$('stockStatus').textContent=roles[s.role];
+  const s=data;$('stockStatus').textContent=roleName(s.role,sessionTitle);
   let body='';
   $('stockDialog').dataset.page=page;
   if(page==='history'){
    body='<h3>As tuas últimas saídas</h3><p>Até 50 saídas registadas pela tua conta, da mais recente para a mais antiga.</p>'+table(['Data e hora','Veículo','Detalhes'],s.history.map(h=>`<tr data-history-row="${esc(h.id)}"><td>${esc(new Date(h.created_at).toLocaleString('pt-PT'))}</td><td>${esc(h.vehicle)}</td><td><button type="button" class="btn btn-secondary lot-icon-button" data-history-view="${esc(h.id)}" aria-expanded="false" aria-controls="historyDetails" aria-label="Ver materiais da saída de ${esc(new Date(h.created_at).toLocaleString('pt-PT'))}" title="Ver materiais">${svg.eye}</button></td></tr>`))+'<section id="historyDetails" class="history-details" hidden aria-live="polite"></section>';
   }else if(page==='medical'){
    body=`<h3>Dar saída de material</h3><p>Uma saída corresponde a um único veículo. Adiciona os materiais e confirma a saída.</p>`;
-   if(can('consume')) body+=`<form id="issueForm"><fieldset class="vehicle-checklist"><legend>Seleciona um veículo</legend>${s.vehicles.map(v=>`<label class="vehicle-choice"><input type="radio" name="vehicle" value="${esc(v.id)}" required><span>${esc(v.name)}</span></label>`).join('')||'<p>Não há veículos disponíveis. Contacta um administrador.</p>'}</fieldset><div class="issue-picker-row">${picker()}${quantity('quantity')}<button type="button" class="btn" data-add-cart>Adicionar à saída</button></div><div id="issueCart">${cartHTML()}</div><button type="submit" class="btn btn-primary" ${!s.vehicles.length?'disabled':''}>Confirmar saída</button></form>`;
+   if(can('consume')) body+=`<form id="issueForm"><fieldset class="vehicle-checklist"><legend>Seleciona um veículo</legend>${s.vehicles.map(v=>`<label class="vehicle-choice"><input type="radio" name="vehicle" value="${esc(v.id)}" required><span>${esc(v.name)}</span></label>`).join('')||'<p>Não há veículos disponíveis. Contacta um administrador.</p>'}</fieldset><div class="issue-picker-row">${picker()}${quantity('quantity')}<button type="button" class="btn" data-add-cart>Adicionar</button></div><div id="issueCart">${cartHTML()}</div><button type="submit" class="btn btn-primary" ${!s.vehicles.length?'disabled':''}>Confirmar</button></form>`;
    else body+='<p>O teu perfil não tem permissão para registar saídas.</p>';
   }else if(page==='medicalStock'){
    body=inventory('medical');
@@ -36,27 +36,94 @@
   }else if(page==='reports'){
    body=`<h3>Relatórios PDF</h3>${isAdmin()?'<button type="button" class="btn btn-secondary" id="newOrder">Nota de encomenda</button>':''}<p>Listas de conferência com materiais, quantidades e espaço de verificação.</p><form id="pdfReportForm"><label>Relatório<select name="kind"><option value="consume">Saídas de material</option><option value="replenish">Reposições efetuadas</option><option value="medical">Stock do Posto Médico</option><option value="inventory">Inventário do Armazém de Saúde</option><option value="receive">Entradas de material</option></select></label><label>Desde<input type="date" name="start"></label><label>Até<input type="date" name="end"></label><button class="btn btn-primary">Gerar PDF</button><p class="report-period-note">O período aplica-se a movimentos; os relatórios de stock mostram a quantidade atual.</p></form>`;
   }else if(page==='movements'){
-   body='<h3>Movimentos registados</h3>'+table(['Data','Operação','Material','Quantidade','Utilizador'],s.movements.map(m=>{const b=s.batches.find(b=>b.id===m.batch_id),p=product(b?.product_id);return `<tr><td>${esc(new Date(m.created_at).toLocaleString('pt-PT'))}</td><td>${esc({consume:'Saída',receive:'Entrada',replenish:'Reposição'}[m.kind])}</td><td>${esc(p?.name||'Material')}</td><td>${m.quantity}</td><td>${esc((m.username||m.actor||'').toUpperCase())}</td></tr>`;}));
+   body='<h3>Movimentos registados</h3><div id="movementTabs" role="group" aria-label="Tipo de histórico"></div><div id="movementFilters"></div><p id="movementCount" role="status"></p><div id="movementResults"></div>';
   }else if(page==='add'){
    body='<h3>Adicionar material</h3>';
-   if(can('products'))body+=`<form data-operation="product"><label>Nome<input name="p_name" maxlength="120" required></label><label>Marca<input name="p_brand" maxlength="120" required></label><button class="btn btn-primary">Adicionar material</button></form>`;
+   if(can('products'))body+=`<form data-operation="product"><label>Código Interno<input readonly placeholder="Automático ao guardar"></label><label>Nome<input name="p_name" maxlength="120" required></label><label>Marca<input name="p_brand" maxlength="120" required></label>${s.planning?supplierAlertFields():''}
+    <button class="btn btn-primary">Adicionar material</button>
+    ${s.planning?'<small class="form-hint">Deixa o alerta em branco para o desativar ou indica 0 para avisar apenas quando o stock esgotar.</small>':''}</form>`;
    else body+='<p>Sem permissão para adicionar materiais.</p>';
   }else if(page==='manage'){
+   const codes=new Map(s.planning?.products.map(p=>[p.id,p.restock_order]));
    body='<h3>Gestão de Material</h3>';
-   body+=`<div class="stock-product-list">${s.products.map(p=>`<div class="product-management-row">${photo(p)}<div><strong>${esc(p.name)}</strong><small>${esc(p.brand)}</small></div>${can('images')?`<button type="button" class="btn btn-secondary" data-edit-product="${esc(p.id)}">Editar / imagem</button>`:''}${s.planning?`<button type="button" class="btn btn-secondary" data-material-plan="${esc(p.id)}">Configurar</button>`:''}</div>`).join('')||'<p>Ainda não existem materiais.</p>'}</div><div id="productEditor"></div>`;
+   body+=`<div class="stock-product-list">${s.products.map(p=>`<div class="product-management-row">${photo(p)}<div><strong>${codes.has(p.id)?esc(codes.get(p.id))+" · ":""}${esc(p.name)}</strong><small>${esc(p.brand)}</small></div>${can('images')?`<button type="button" class="btn btn-secondary" data-edit-product="${esc(p.id)}">Editar / imagem</button>`:''}${s.planning?`<button type="button" class="btn btn-secondary" data-material-plan="${esc(p.id)}">Configurar</button>`:''}</div>`).join('')||'<p>Ainda não existem materiais.</p>'}</div><div id="productEditor"></div>`;
   }else if(page==='permissions'){
-   if(s.role==='developer')body=`<h3>Permissões por cargo</h3>${table(['Permissão','Administrador','Moderador','Utilizador'],Object.entries(names).map(([a,label])=>`<tr><td>${label}</td>${['admin','moderator','user'].map(r=>{if((a==='remove_medical_lot'&&r==='user')||(a==='remove_central_lot'&&r!=='admin'))return '<td><span class="permission-minimum">Requer '+(a==='remove_medical_lot'?'Moderador':'Administrador')+'</span></td>';return `<td><input type="checkbox" data-permission="${a}" data-role="${r}" aria-label="${esc(roles[r]+' - '+label)}" ${s.matrix.some(p=>p.role===r&&p.action===a)?'checked':''}></td>`;}).join('')}</tr>`))}<p>As alterações aplicam-se de imediato no servidor. O Developer mantém acesso total e exclusivo ao seu cargo.</p>`;
+   if(s.role==='developer')body=`<h3>Permissões por cargo</h3>${table(['Permissão',roles.admin,roles.moderator,'Utilizador'],Object.entries(names).map(([a,label])=>`<tr><td>${label}</td>${['admin','moderator','user'].map(r=>{if((a==='remove_medical_lot'&&r==='user')||(a==='remove_central_lot'&&r!=='admin'))return '<td><span class="permission-minimum">Requer '+(a==='remove_medical_lot'?'Armazém ou PM':'Secção')+'</span></td>';return `<td><input type="checkbox" data-permission="${a}" data-role="${r}" aria-label="${esc(roles[r]+' - '+label)}" ${s.matrix.some(p=>p.role===r&&p.action===a)?'checked':''}></td>`;}).join('')}</tr>`))}<p>Os dois cargos de cada coluna partilham as mesmas permissões. As alterações aplicam-se de imediato no servidor. O Developer mantém acesso total e exclusivo ao seu cargo.</p>`;
    else body='<p>Apenas o Developer pode gerir as permissões.</p>';
   }
-  $('stockDialog').querySelector('h2').textContent='Gestock · '+({history:'Histórico',permissions:'Gestor de permissões',medical:'Levantamento Material Posto Médico',medicalStock:'Stock do Posto Médico',suppliers:'Fornecedores',movements:'Movimentos',reports:'Relatórios',warehouse:'Armazém de Saúde',manage:'Gestão de Material',add:'Adicionar material',receive:'Entrada de material',replenish:'Reposição do Posto Médico'}[page]||'Gestão de Material');
+  $('stockDialog').querySelector('h2').textContent='Gestock · '+({history:'Histórico',permissions:'Gestor de permissões',medical:'Levantamento Material Posto Médico',medicalStock:'Posto Médico',suppliers:'Fornecedores',movements:'Movimentos',reports:'Relatórios',warehouse:'Armazém de Saúde',manage:'Gestão de Material',add:'Adicionar material',receive:'Entrada de material',replenish:'Reposição do Posto Médico'}[page]||'Gestão de Material');
   $('stockContent').innerHTML=body;
+  if(page==='movements')setupMovements(s);
   if(page==='medical')for(const input of document.querySelectorAll('#issueForm [data-product-search],#issueForm [name=quantity]'))input.required=false;
+ }
+ function setupMovements(s){
+  const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const batches=new Map(s.batches.map(b=>[b.id,b])), products=new Map(s.products.map(p=>[p.id,p]));
+  const users=new Map(), zone={timeZone:'Europe/Lisbon'};
+  const date=new Intl.DateTimeFormat('sv-SE',zone), time=new Intl.DateTimeFormat('pt-PT',{...zone,dateStyle:'short',timeStyle:'medium'});
+  const sections=[];
+  if(s.showStock)sections.push(['stock','Movimentos de stock']);
+  if(s.activity)sections.push(['management','Gestão de material'],['admin','Atividade administrativa']);
+  let section=sections[0][0];
+  const tabs=$('movementTabs');
+  tabs.innerHTML=sections.map(([key,label])=>`<button type="button" class="btn" data-section="${key}">${label}</button>`).join('');
+  const actions={
+   'stock:ADJUST':'Correção de stock','stock:REMOVE_LOT':'Eliminação de lote','stock:RESTORE':'Restauro da Reciclagem',
+   'material:CREATE':'Criação de material','material:EDIT':'Alteração de material','material:ARCHIVE':'Eliminação de material',
+   'supplier:INSERT':'Criação de fornecedor','supplier:UPDATE':'Alteração de fornecedor','supplier:DELETE':'Eliminação de fornecedor',
+   'order:CREATE':'Criação de encomenda','order:EDIT':'Alteração de encomenda','order:ARCHIVE':'Eliminação de encomenda',
+   'vehicle:CREATE':'Criação de veículo','vehicle:EDIT':'Alteração de veículo','vehicle:ARCHIVE':'Eliminação de veículo',
+   'users:CREATE':'Criação de conta','users:ROLE':'Alteração de cargo','users:USERNAME':'Alteração de nome de utilizador',
+   'users:BLOCK':'Bloqueio','users:UNBLOCK':'Desbloqueio','users:PASSWORD_CHANGED':'Alteração de palavra-passe',
+   'users:GRANT':'Permissão concedida','users:REVOKE':'Permissão retirada'
+  };
+  const entries=[...(s.showStock?s.movements:[]),...(s.activity||[])].map(m=>{
+   const batch=batches.get(m.batch_id), p=products.get(batch?.product_id), at=new Date(m.created_at);
+   const name=(m.username||m.actor||'').toUpperCase(), day=date.format(at);
+   const actor=m.actor||name;
+   users.set(actor,name);
+   let detail=m.detail||'—';
+   if(['users:GRANT','users:REVOKE'].includes(m.action)){
+    const [group,permission]=detail.split(' · ');
+    detail=(roles[group]||group)+' · '+(names[permission]||permission);
+   }
+   if(m.action==='users:ROLE')detail=detail.replace(/\b(section_lead|section_coordinator|warehouse_lead|pm_lead|admin|moderator|user)\b/g,key=>roleName(key));
+   const cells=m.section?[time.format(at),actions[m.action]||m.action,detail,name]:[time.format(at),{consume:'Saída',receive:'Entrada',replenish:'Reposição'}[m.kind]||m.kind,
+    [p?.name||'Material',p?.brand].filter(Boolean).join(' · '),batch?.lot||'—',m.quantity,name];
+   return {section:m.section||'stock',actor,day,cells,text:normalize(cells.join(' '))};
+  });
+  const filters=$('movementFilters');
+  filters.innerHTML=`<label>Pesquisar<input type="search" placeholder="Material, marca, lote, operação…" id="movementQuery"></label>
+   <label>Data<input type="date" id="movementDate"></label>
+   <label>Utilizador<select id="movementActor"><option value="">Todos os utilizadores</option>
+   ${[...users].sort((a,b)=>a[1].localeCompare(b[1],'pt')).map(([id,name])=>`<option value="${esc(id)}">${esc(name)}</option>`).join('')}</select></label>
+   <button type="button" class="btn btn-secondary">Limpar filtros</button>`;
+  const query=$('movementQuery'), day=$('movementDate'), user=$('movementActor');
+  function filter(){
+   const words=normalize(query.value.trim()).split(/\s+/);
+   const records=entries.filter(e=>e.section===section);
+   const matches=records.filter(e=>(!day.value||day.value===e.day)&&(!user.value||user.value===e.actor)&&words.every(w=>e.text.includes(w)));
+   $('movementCount').textContent=matches.length+' de '+records.length+(section==='stock'?' movimentos':' registos');
+   $('movementResults').innerHTML=table(section==='stock'?['Data e hora','Operação','Material / marca','Lote','Quantidade','Utilizador']:['Data e hora','Operação','Detalhes','Utilizador'],
+    matches.map(e=>'<tr>'+e.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>'));
+  }
+  filters.oninput=filter;
+  filters.querySelector('button').onclick=()=>{query.value=day.value=user.value='';filter();query.focus();};
+  function switchSection(key){
+   section=key;
+   for(const button of tabs.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.section===section));
+   query.placeholder=section==='stock'?'Material, marca, lote, operação…':'Operação, detalhes, utilizador…';
+   filter();
+  }
+  tabs.onclick=e=>{if(e.target.dataset.section)switchSection(e.target.dataset.section);};
+  switchSection(section);
  }
  function suppliersPage(){
   const suppliers=data.planning.suppliers;
   return '<h3>Fornecedores</h3><div id="supplierEditor">'+supplierForm()+'</div>'+
-    table(['Empresa','Contacto','Telefone','Email','Ações'],suppliers.map(s=>`<tr>
+    table(['Empresa','Contacto','Telefone','Email','Website','Ações'],suppliers.map(s=>`<tr>
       <td>${esc(s.name)}</td><td>${esc(s.contact)||'—'}</td><td>${esc(s.phone)||'—'}</td><td>${esc(s.email)||'—'}</td>
+      <td>${esc(s.website)||'—'}</td>
       <td><button type="button" class="btn btn-secondary" data-edit-supplier="${esc(s.id)}">Editar</button>
       <button type="button" class="btn btn-secondary" data-delete-supplier="${esc(s.id)}">Eliminar</button></td>
     </tr>`));
@@ -66,31 +133,40 @@
     <input type="hidden" name="p_id" value="${esc(s.id)}">
     <label>Empresa<input name="p_name" maxlength="120" value="${esc(s.name)}" required></label>
     <label>Nome do contacto<input name="p_contact" maxlength="120" value="${esc(s.contact)}"></label>
-    <label>Telefone<input name="p_phone" type="tel" maxlength="40" value="${esc(s.phone)}"></label>
+    <label>Telefone<input name="p_phone" type="tel" inputmode="numeric" required maxlength="9" pattern="0|[0-9]{9}" placeholder="9 dígitos ou 0" aria-describedby="phoneHint" value="${esc(s.phone)}">
+      <small id="phoneHint">Indica 9 dígitos ou 0 se desconhecido.</small></label>
     <label>Email<input name="p_email" type="email" maxlength="254" value="${esc(s.email)}"></label>
+    <label>Website (opcional)<input name="p_website" type="text" inputmode="url" maxlength="2048" placeholder="www.exemplo.pt" value="${esc(s.website)}"></label>
     <button class="btn btn-primary">${s.id?'Guardar alterações':'Adicionar fornecedor'}</button>
     ${s.id?'<button type="button" class="btn btn-secondary" data-cancel-supplier>Cancelar</button>':''}
   </form>`;
  }
- function materialPlanForm(p){
-  return `<h3>Configuração · ${esc(p.name)}</h3><form id="materialPlanForm">
-    <input type="hidden" name="p_product" value="${esc(p.id)}">
-    <label>Fornecedor<select name="p_supplier"><option value="">Sem fornecedor</option>
+ function supplierAlertFields(p={}){
+  return `    <label>Fornecedor<select name="p_supplier"><option value="">Sem fornecedor</option>
       ${data.planning.suppliers.map(s=>`<option value="${esc(s.id)}"${s.id===p.supplier_id?' selected':''}>${esc(s.name)}</option>`).join('')}
     </select></label>
     <label>Quantidade de alerta no Armazém<input type="number" name="p_minimum" min="0" max="2147483647" placeholder="Sem alerta" value="${esc(p.central_minimum)}"></label>
+`;
+ }
+ function materialPlanForm(p){
+  return `<h3>Configuração · ${esc(p.name)}</h3><form id="materialPlanForm">
+    <input type="hidden" name="p_product" value="${esc(p.id)}">
+    ${supplierAlertFields(p)}
     <label>Quantidade exigida no Posto Médico<input type="number" name="p_target" min="0" max="999" required value="${esc(p.target)}"></label>
-    <label>Ordem de reposição<input type="number" name="p_order" min="1" max="9999" required value="${esc(p.restock_order)}"></label>
+    <label>Código Interno<input readonly value="${esc(p.restock_order)}"></label>
     <small class="form-hint">O alerta surge quando o stock válido é igual ou inferior ao limite. Deixa em branco para desativar ou indica 0 para avisar apenas quando esgotar.</small>
-    <small class="form-hint">Na ordem de reposição, os números mais baixos aparecem primeiro. A quantidade 0 deixa o material sem objetivo de reposição.</small>
-    <button class="btn btn-primary">Guardar configuração</button>
+    <small class="form-hint">O Código Interno é atribuído automaticamente. A quantidade exigida de 0 desativa a reposição.</small>
+    <div class="material-actions">
+      <button type="submit" class="btn save-material">Guardar configuração</button>
+      <button type="button" class="btn delete-material" data-archive-material="${esc(p.id)}">Apagar Material</button>
+    </div>
   </form>`;
  }
  function replenishment(){
   const materials=data.planning.products.filter(p=>p.target>0||p.system_medical!=='0');
   return '<h3>Lista de reposição</h3><p>Conta o material existente e indica quanto vais repor. A sugestão na última coluna é calculada a partir da contagem.</p>'+
     (materials.some(p=>p.target>0)?'':'<p>Os administradores podem definir as quantidades exigidas em Gestão de Material.</p>')+
-    '<form id="replenishForm">'+table(['Ordem','Material','Exigida','Presente','A repor'],materials.map(p=>`<tr data-replenish-product="${esc(p.id)}">
+    '<form id="replenishForm">'+table(['Código Interno','Material','Exigida','Presente','A repor'],materials.map(p=>`<tr data-replenish-product="${esc(p.id)}">
       <td>${p.restock_order}</td><td><strong>${esc(p.name)}</strong><small>${esc(p.brand)}</small></td>
       <td>${p.target||'Sem objetivo'}</td>
       <td><input name="counted" type="number" min="0" max="9007199254740991" inputmode="numeric" aria-label="Quantidade presente de ${esc(p.name)}"></td>
@@ -118,20 +194,27 @@
   const cards=[...groups].sort(([a],[b])=>(product(a)?.name||'').localeCompare(product(b)?.name||'','pt')).map(([id,batches])=>{const p=product(id),total=batches.reduce((sum,b)=>sum+BigInt(b[where]),0n);batches.sort((a,b)=>a.expiry.localeCompare(b.expiry)||a.lot.localeCompare(b.lot,'pt'));
    return `<section class="inventory-material" data-inventory-product="${esc(id)}"><header>${photo(p)}<div><h4>${esc(p?.name)}</h4><small>${esc(p?.brand)}</small></div><span class="inventory-total">Total: ${total.toLocaleString('pt-PT')}</span></header>${table(['Lote','Validade','Quantidade','Ações'],batches.map(b=>`<tr data-inventory-batch="${esc(b.id)}"><td>${esc(b.lot)}</td><td>${esc(new Date(b.expiry+'T12:00:00').toLocaleDateString('pt-PT'))}</td><td>${b[where]}</td><td><div class="lot-actions">${['developer','admin'].includes(data.role)&&manager()?`<button type="button" class="btn btn-secondary stock-correction-button" data-correct-batch="${esc(b.id)}" data-correct-location="${where}">Corrigir quantidade</button>`:''}${canRemove(where)?`<button type="button" class="btn lot-remove-button" data-remove-lot="${esc(b.id)}" data-remove-location="${where}" aria-label="Eliminar lote ${esc(b.lot)}" title="Eliminar lote">${svg.trash}<span>Eliminar lote</span></button>`:''}</div></td></tr>`))}</section>`;
   });
-  return '<h3>'+(where==='medical'?'Stock do Posto Médico':'Inventário do Armazém de Saúde')+'</h3>'+(cards.join('')||'<p>Sem lotes com quantidade disponível.</p>')+'<div id="stockCorrectionEditor"></div>';
+  return '<h3>'+(where==='medical'?'Posto Médico':'Inventário do Armazém de Saúde')+'</h3>'+(cards.join('')||'<p>Sem lotes com quantidade disponível.</p>')+'<div id="stockCorrectionEditor"></div>';
  }
  async function load(){const ticket=++generation,id=session?.user.id;$('stockStatus').textContent='A carregar…';try{
   if(page==='history'){const history=await rpc('history');if(ticket!==generation||session?.user.id!==id)return;data={role,history,permissions:[],products:[],batches:[]};actor=id;render();return;}
   const s=await rpc('snapshot');if(ticket!==generation||session?.user.id!==id)return;data=s;actor=id;imageURLs.clear();
+  if(page==='movements' && (can('users')||(['developer','admin'].includes(s.role)&&can('reports')))){
+   s.showStock=['developer','admin'].includes(s.role)&&can('reports');
+   if(can('users'))s.activity=await rpc('activity');
+   if(ticket!==generation||session?.user.id!==id)return;
+   render();return;
+  }
+  if(page!=='movements')s.products=s.products.filter(p=>!p.archived);
   await Promise.all(s.products.filter(p=>p.image_path).map(async p=>{const r=await client.storage.from('gestock-images').createSignedUrl(p.image_path,600);if(!r.error)imageURLs.set(p.id,r.data.signedUrl);}));
   if(ticket!==generation||session?.user.id!==id)return;
   const admin=['developer','admin'].includes(s.role), staff=admin||s.role==='moderator';
   if(page==='permissions'&&s.role!=='developer'||page==='add'&&!can('products'))page='medical';
   if(page==='receive'&&!can('receive')||page==='replenish'&&(!staff||!can('replenish')))page='medical';
   if(page==='manage'&&!manager()||page==='reports'&&!can('reports')||page==='warehouse'&&!staff||
-     page==='medicalStock'&&(!staff||!can('read'))||page==='movements'&&(!admin||!can('reports'))||
+     page==='medicalStock'&&(!staff||!can('read'))||page==='movements'&&!can('users')&&(!admin||!can('reports'))||
      page==='suppliers'&&(!admin||!manager()))page='medical';
-  if(page==='replenish'||page==='suppliers'||page==='manage'&&admin&&manager()){
+  if(page==='replenish'||page==='suppliers'||['manage','add'].includes(page)&&admin&&manager()){
    s.planning=await rpc('planning');
    if(ticket!==generation||session?.user.id!==id)return;
   }
@@ -143,10 +226,36 @@
  function readQuantity(input,zero=false){if(input.dataset.unlimited){const n=Number(input.value);if(!/^[0-9]+$/.test(input.value)||!Number.isSafeInteger(n)||n<(zero?0:1))throw Error('Indica uma quantidade inteira positiva válida.');return n;}if(!/^[0-9]{1,3}$/.test(input.value)||Number(input.value)<(zero?0:1))throw Error('A quantidade deve ser um número '+(zero?'entre 0':'entre 1')+' e 999.');return Number(input.value);}
  $('openStock').addEventListener('click',()=>show('manage'));
  for(const [id,p] of [['openMedical','medical'],['openMedicalStock','medicalStock'],['openSuppliers','suppliers'],['openWarehouse','warehouse'],['openReceive','receive'],['openReplenish','replenish'],['openReports','reports'],['openMovements','movements'],['openHistory','history'],['openPermissions','permissions'],['openAddMaterial','add']])document.addEventListener('click',e=>{if(e.target.closest('#'+id))show(p);});
+ const confirmation=$('issueConfirmation');
+ function confirmIssue(){
+  confirmation.returnValue='no';
+  confirmation.showModal();
+  return new Promise(resolve=>confirmation.addEventListener('close',()=>resolve(confirmation.returnValue==='yes'),{once:true}));
+ }
+ $('stockDialog').addEventListener('close',()=>{if(confirmation.open)confirmation.close('no');});
  $('closeStock').addEventListener('click',()=>{if(!busy)$('stockDialog').close();});
  $('stockDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  $('stockDialog').addEventListener('close',()=>{if($('stockDialog').open)return;generation++;data=null;imageURLs.clear();$('stockContent').replaceChildren();});
+ const phoneError='Telefone inválido. Introduz 9 dígitos sem espaços ou apenas 0 se desconhecido.';
+ // Reject the whole insertion before maxlength can silently truncate a pasted number.
+ function checkPhoneInsertion(e){
+  const field=e.target;
+  if(field.name!=='p_phone')return;
+  const text=e.clipboardData?.getData('text/plain')??e.data;
+  if(!text)return;
+  if(/[^0-9]/.test(text)||field.value.length-(field.selectionEnd-field.selectionStart)+text.length>9){
+   e.preventDefault();
+   field.setCustomValidity(phoneError);
+   field.reportValidity();
+  }
+ }
+ $('stockContent').addEventListener('beforeinput',checkPhoneInsertion);
+ $('stockContent').addEventListener('paste',checkPhoneInsertion);
+ $('stockContent').addEventListener('invalid',e=>{
+  if(e.target.name==='p_phone')e.target.setCustomValidity(phoneError);
+ },true);
  $('stockContent').addEventListener('input',e=>{
+  if(e.target.name==='p_phone')e.target.setCustomValidity('');
   const input=e.target;if(input.classList.contains('quantity-input'))input.value=input.value.replace(/\D/g,'').slice(0,input.dataset.unlimited?16:3);
   if(input.name==='counted'){
    const next=input.closest('tr').querySelector('[name=restock]');
@@ -174,6 +283,19 @@
    }
    return;
   }
+  const removeMaterial=e.target.closest('[data-archive-material]');
+  if(removeMaterial){
+   const p=product(removeMaterial.dataset.archiveMaterial);
+   if(!p)return;
+   if(data.batches.some(b=>b.product_id===p.id&&(Number(b.central)>0||Number(b.medical)>0))){
+    notify('Não é possível apagar um material com stock no Armazém de Saúde ou no Posto Médico.');
+    return;
+   }
+   if(confirm('Mover «'+p.name+' · '+p.brand+'» para a Reciclagem? O histórico será mantido.')){
+    await run('archive_material',{p_product:p.id},'Material movido para a Reciclagem.');
+   }
+   return;
+  }
   const plan=e.target.closest('[data-material-plan]');
   if(plan){
    $('productEditor').innerHTML=materialPlanForm(data.planning.products.find(p=>p.id===plan.dataset.materialPlan));
@@ -184,7 +306,7 @@
   if(e.target.closest('[data-history-close]')){const button=document.querySelector('[data-history-view][aria-expanded=true]');$('historyDetails').hidden=true;button?.setAttribute('aria-expanded','false');button?.focus();return;}
   const removeLot=e.target.closest('[data-remove-lot]');if(removeLot){const where=removeLot.dataset.removeLocation;if(!canRemove(where))throw Error('Sem permissão para eliminar lotes neste local.');const b=data.batches.find(x=>x.id===removeLot.dataset.removeLot),p=product(b.product_id);$('stockCorrectionEditor').innerHTML=`<h3>Eliminar lote ${esc(b.lot)}</h3><p>${esc(p.name)} · ${where==='medical'?'Posto Médico':'Armazém de Saúde'} · ${b[where]} unidades. Os restantes lotes e o stock do outro local são preservados.</p><form id="removeLotForm"><input type="hidden" name="p_batch" value="${esc(b.id)}"><input type="hidden" name="p_location" value="${where}"><input type="hidden" name="p_expected" value="${b[where]}"><label>Motivo da eliminação<input name="p_reason" minlength="3" maxlength="300" required placeholder="Ex.: Lote danificado ou retirado"></label><button class="btn lot-remove-button">Eliminar lote deste local</button></form>`;$('stockCorrectionEditor').scrollIntoView({block:'nearest'});return;}
   const pick=e.target.closest('[data-pick]');if(pick){const box=pick.closest('.material-picker'),p=product(pick.dataset.pick);box.querySelector('[name=p_product]').value=p.id;box.querySelector('[data-product-search]').value=p.name+' · '+p.brand;box.querySelector('[data-product-search]').setAttribute('aria-expanded','false');box.querySelector('.material-suggestions').hidden=true;box.querySelector('.selection-hint').textContent='Material selecionado.';return;}
-  if(e.target.closest('[data-add-cart]')){const form=$('issueForm'),id=selected(form),q=readQuantity(form.querySelector('[name=quantity]'));if(cart.some(l=>l.product===id))throw Error('O material já está nesta saída. Remove-o para alterar a quantidade.');invalidProducts.delete(id);cart.push({product:id,quantity:q});$('issueCart').innerHTML=cartHTML();$('stockStatus').textContent=roles[data.role];form.querySelector('.selection-hint').textContent='Seleciona um dos materiais sugeridos.';form.querySelector('[name=p_product]').value='';form.querySelector('[data-product-search]').value='';form.querySelector('[name=quantity]').value='';return;}
+  if(e.target.closest('[data-add-cart]')){const form=$('issueForm'),id=selected(form),q=readQuantity(form.querySelector('[name=quantity]'));if(cart.some(l=>l.product===id))throw Error('O material já está nesta saída. Remove-o para alterar a quantidade.');invalidProducts.delete(id);cart.push({product:id,quantity:q});$('issueCart').innerHTML=cartHTML();$('stockStatus').textContent=roleName(data.role,sessionTitle);form.querySelector('.selection-hint').textContent='Seleciona um dos materiais sugeridos.';form.querySelector('[name=p_product]').value='';form.querySelector('[data-product-search]').value='';form.querySelector('[name=quantity]').value='';return;}
   const remove=e.target.closest('[data-remove-cart]');if(remove){invalidProducts.delete(remove.dataset.removeCart);cart=cart.filter(l=>l.product!==remove.dataset.removeCart);$('issueCart').innerHTML=cartHTML();return;}
   const correction=e.target.closest('[data-correct-batch]');if(correction&&['developer','admin'].includes(data.role)&&manager()){
    const b=data.batches.find(x=>x.id===correction.dataset.correctBatch),location=correction.dataset.correctLocation,p=product(b.product_id);
@@ -197,7 +319,16 @@
   if(f.id==='supplierForm'){
    const args=Object.fromEntries(new FormData(f));
    args.p_id=args.p_id||null;
-   await run('supplier',args,'Fornecedor guardado.');
+   const website=args.p_website.trim();
+   args.p_website=null;
+   if(website){
+    try{
+     const url=new URL(/^https?:\/\//i.test(website)?website:'https://'+website);
+     if(!url.hostname.includes('.')||url.username||url.password||/\s/.test(website))throw Error();
+     args.p_website=url.href;
+    }catch{throw Error('Website inválido. Exemplo: www.exemplo.pt');}
+   }
+   await run('supplier_details',args,'Fornecedor guardado.');
    return;
   }
   if(f.id==='materialPlanForm'){
@@ -205,7 +336,6 @@
    args.p_supplier=args.p_supplier||null;
    args.p_minimum=args.p_minimum===''?null:Number(args.p_minimum);
    args.p_target=Number(args.p_target);
-   args.p_order=Number(args.p_order);
    await run('material_plan',args,'Configuração guardada.');
    return;
   }
@@ -215,7 +345,16 @@
    await run('restock',{p_request:restockRequest.id,p_lines:lines},'Reposição registada com sucesso.');
    return;
   }
-  if(f.getAttribute('id')==='issueForm'){if(!cart.length)throw Error('Adiciona pelo menos um material à saída.');const v=f.querySelector('[name=vehicle]:checked');if(!v)throw Error('Seleciona um único veículo.');await run('issue',{p_vehicle:v.value,p_lines:cart,p_request:request},'Saída registada com sucesso.');return;}
+  if(f.getAttribute('id')==='issueForm'){
+   if(!cart.length)throw Error('Adiciona pelo menos um material à saída.');
+   const v=f.querySelector('[name=vehicle]:checked');
+   if(!v)throw Error('Seleciona um único veículo.');
+   const ticket=generation;
+   if(confirmation.open||!await confirmIssue())return;
+   if(ticket!==generation||!f.isConnected||!$('stockDialog').open||actor!==session?.user.id)return;
+   await run('issue',{p_vehicle:v.value,p_lines:cart,p_request:request},'Saída registada com sucesso.');
+   return;
+  }
   if(f.getAttribute('id')==='removeLotForm'){const args=Object.fromEntries(new FormData(f));args.p_expected=Number(args.p_expected);await run('remove_lot',args,'Lote eliminado deste local com sucesso.');return;}
   if(f.getAttribute('id')==='stockAdjustmentForm'){const args=Object.fromEntries(new FormData(f));args.p_quantity=readQuantity(f.querySelector('[name=p_quantity]'),true);args.p_expected=Number(args.p_expected);await run('adjust',args,'Quantidade corrigida com sucesso.');return;}
   if(f.getAttribute('id')==='pdfReportForm'){busy=true;try{const fd=new FormData(f);const report=await rpc('report',{p_kind:fd.get('kind'),p_start:fd.get('start')||null,p_end:fd.get('end')||null});const r=await window.spawnVault.saveReport(report);$('stockStatus').textContent=r.cancelled?'Exportação cancelada.':'Relatório PDF guardado.';}finally{busy=false;}return;}
@@ -224,6 +363,12 @@
    await rpc('product_edit',{p_product:p.id,p_name:fd.get('name'),p_brand:fd.get('brand'),p_image:img});uploaded=null;await load();$('stockStatus').textContent='Item atualizado.';
   }catch(err){if(uploaded)await client.storage.from('gestock-images').remove([uploaded]);throw err;}finally{busy=false;}return;}
   const operation=f.dataset.operation,args=Object.fromEntries(new FormData(f));if(['transfer','target'].includes(operation))args.p_product=selected(f);
+  if(operation==='product' && 'p_minimum' in args){
+   args.p_supplier=args.p_supplier||null;
+   args.p_minimum=args.p_minimum===''?null:Number(args.p_minimum);
+   await run('create_material',args,'Material adicionado.');
+   return;
+  }
   for(const k of ['p_quantity','p_target'])if(k in args)args[k]=readQuantity(f.querySelector('[name='+k+']'),k==='p_target');
   await run(operation,args,operation==='transfer'?(args.p_kind==='receive'?'Entrada registada com sucesso.':'Reposição registada com sucesso.'):'Alteração guardada.');
  }catch(err){$('stockStatus').textContent=err.message;}});

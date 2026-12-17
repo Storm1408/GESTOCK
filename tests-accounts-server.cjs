@@ -37,5 +37,11 @@ const assert=require('node:assert/strict');
  assert.equal((await invoke({action:'change-password',password:'123456'},'valid-session')).status,200);
  assert(calls.some(c=>c.url.endsWith('/auth/v1/user')&&c.options.method==='PUT'&&c.options.headers.Authorization==='Bearer valid-session'));
  assert(calls.some(c=>c.url.endsWith('/rpc/gestock_finish_password')));
+ for(const title of ['section_lead','section_coordinator','warehouse_lead','pm_lead']){
+  const created=await invoke({...payload,role:title},'valid-session');
+  assert.equal(created.status,201);
+  assert.equal(calls.findLast(c=>c.url.endsWith('/rpc/gestock_reserve_account')).body.p_role,title);
+  assert.equal(calls.findLast(c=>c.url.endsWith('/admin/users')).body.app_metadata.spawnvault_role,title.startsWith('section_')?'admin':'moderator');
+ }
  console.log('Account server tests passed: reservation, 6-character password, first-password completion and inherited login.');
 })().catch(e=>{console.error(e);process.exitCode=1});

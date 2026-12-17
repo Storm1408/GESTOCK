@@ -99,5 +99,45 @@ assert.deepEqual((await alerts('admin')).minimums,[]);
 await db.exec("update gestock_batches set central=10 where lot='Depois'");
 assert.equal((await alerts('admin')).minimums[0].available,'10');
 await require('./tests-orders.cjs')({db,as,deny,p,second});
+await require('./tests-recycle.cjs')({db,as,deny,p});
+await db.exec(fs.readFileSync('supabase/migrations/20261217000200_gestock_supplier_phone.sql','utf8'));
+const phoneSql="select gestock_supplier($1,'Teste telefone','',$2,'') id";
+const phoneId=(await as('admin',phoneSql,[null,'0']))[0].id;
+for(const phone of [null,'','1','00','12345678','1234567890','12345a789','123 45 67',' 123456789','+351123456789']){
+  await deny('admin',phoneSql,[null,phone]);
+  await deny('admin',phoneSql,[phoneId,phone]);
+}
+await as('admin',phoneSql,[phoneId,'012345678']);
+assert.equal((await plan('admin')).suppliers.find(x=>x.id===phoneId).phone,'012345678');
+await as('admin',phoneSql,[phoneId,'0']);
+await as('admin','select gestock_supplier(p_id=>$1,p_delete=>true)',[phoneId]);
+const details="select gestock_supplier_details($1,'Fornecedor web','','912345678','',$2) id";
+await deny('mod',details,[null,null]);
+const webId=(await as('admin',details,[null,null]))[0].id;
+const website=async()=>(await plan('admin')).suppliers.find(x=>x.id===webId).website;
+assert.equal(await website(),null);
+await as('admin',details,[webId,'https://www.exemplo.pt/']);
+assert.equal(await website(),'https://www.exemplo.pt/');
+await deny('admin',details,[webId,'javascript:alert(1)']);
+await as('admin',details,[webId,'']);
+assert.equal(await website(),null);
+console.log('Supplier phone and optional website checks passed.');
+await db.exec(fs.readFileSync('supabase/migrations/20261217000300_gestock_create_material.sql','utf8'));
+const createMaterial="select gestock_create_material($1,'Marca',$2,$3) id";
+await deny('user',createMaterial,['Negado',webId,10]);
+await deny('dev',createMaterial,['Inválido',webId,-1]);
+await deny('dev',createMaterial,['Inválido',crypto.randomUUID(),2]);
+assert.equal((await db.query("select id from gestock_products where name='Inválido'")).rows.length,0);
+for(const minimum of [10,0,null]){
+ const company=minimum===null?null:webId;
+ const id=(await as('dev',createMaterial,['Material '+minimum,company,minimum]))[0].id;
+ const created=(await plan('dev')).products.find(row=>row.id===id);
+ assert.equal(created.central_minimum,minimum);
+ assert.equal(created.supplier_id,company);
+}
+console.log('Material creation and rollback passed.');
+await require('./tests-internal-code.cjs')({db,as,plan,product});
+await require('./tests-job-titles.cjs')({db,as,deny,ids});
+await require('./tests-activity.cjs')({db,as,deny,product,ids});
 console.log('Gestock 1.4.1 SQL passed: suppliers, scoped access, alert thresholds, ordered atomic restock and safe retries.');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

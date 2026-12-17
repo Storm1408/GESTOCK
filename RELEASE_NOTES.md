@@ -1,3 +1,13 @@
+# Gestock 1.4.5
+
+- Reciclagem com restauro de materiais, lotes, veículos, fornecedores e encomendas. Materiais com stock não podem ser apagados.
+- Códigos internos automáticos, fornecedor e quantidade de alerta ao criar materiais.
+- Telefone com nove dígitos ou 0 e website opcional nos fornecedores.
+- Quatro designações de cargo com as permissões anteriores de administração e moderação.
+- Movimentos com pesquisa e filtros por data e utilizador. Histórico de gestão e atividade administrativa no mesmo painel.
+- Confirmação das saídas do Posto Médico, novos ícones e cores nos botões e no modo noite.
+- Relatórios PDF com menos notas explicativas.
+
 # Gestock 1.4.4
 
 - O instalador passa a chamar-se Gestock-Setup.exe para evitar conflitos com o processo Gestock.exe durante a atualização.

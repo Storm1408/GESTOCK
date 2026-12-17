@@ -9,7 +9,8 @@
  const alerts=button('openAlerts','ALERTAS','alerts');
  alerts.addEventListener('click',()=>window.dispatchEvent(new Event('gestock:alerts')));
  const medical=button('openMedical','Levantamento Material Posto Médico','medical'),warehouse=button('openWarehouse','Armazém de Saúde','warehouse'),reports=button('openReports','Relatórios','reports'),movements=button('openMovements','Movimentos','movements');
- const medicalStock=button('openMedicalStock','Stock do Posto Médico','stock'),suppliers=button('openSuppliers','Fornecedores','suppliers');
+ paths.boxes='M7 12V3h10v9M12 3v3M2 12h20v9H2zM12 12v9M7 12v3m10-3v3';
+ const medicalStock=button('openMedicalStock','Posto Médico','boxes'),suppliers=button('openSuppliers','Fornecedores','suppliers');
  const receive=button('openReceive','Entrada de material','receive'),replenish=button('openReplenish','Reposição do Posto Médico','replenish');
  const addMaterial=button('openAddMaterial','Adicionar material','medical');
  const history=button('openHistory','Histórico','history'),permissions=button('openPermissions','Gestor de permissões','permissions');
@@ -25,12 +26,12 @@
  const credit=document.createElement('div');credit.className='login-credit';credit.textContent=footer.textContent;document.querySelector('.auth-stage').append(credit);
  const dashboard=$('dashboardPanel');dashboard.innerHTML='<h3>O que pretendes fazer?</h3><div id="dashboardActions" class="dashboard-actions"></div><div id="dashboardGrid" hidden></div><div id="dashboardRecent" hidden></div>';
  function sync(){
-  $('adminVehiclesTab').hidden=!canPermission('vehicles');$('adminUsersTab').hidden=!canPermission('users');$('adminLogsTab').hidden=!canPermission('users');$('newUserBtn').hidden=!canPermission('users');$('adminGroupsTab').hidden=!isAdmin();$('adminBlocksTab').hidden=!isAdmin();
+  $('adminVehiclesTab').hidden=!canPermission('vehicles');$('adminUsersTab').hidden=!canPermission('users');$('newUserBtn').hidden=!canPermission('users');$('adminGroupsTab').hidden=!isAdmin();$('adminBlocksTab').hidden=!isAdmin();
   const active=Boolean(session),manager=active&&['developer','admin'].includes(role),moderator=active&&['developer','admin','moderator'].includes(role);
   orders.hidden=!manager||!canPermission("reports");
   alerts.hidden=!manager||!canPermission("read");
-  addMaterial.hidden=!canPermission('products');history.hidden=!active;permissions.hidden=!isDeveloper();medical.hidden=!active;warehouse.hidden=!moderator;receive.hidden=!canPermission('receive');replenish.hidden=!moderator||!canPermission('replenish');reports.hidden=!canPermission('reports');movements.hidden=!manager||!canPermission('reports');medicalStock.hidden=!moderator||!canPermission('read');suppliers.hidden=!manager||!canPermission('stock');$('openStock').hidden=!canPermission('stock');$('navFavorites').hidden=true;$('navAll').hidden=true;$('navRequests').hidden=true;
-  moderation.hidden=medicalStock.hidden&&warehouse.hidden&&receive.hidden&&replenish.hidden;admin.hidden=!manager&&!canPermission('stock')&&!canPermission('users');const roleText=$('userText');if(active)roleText.textContent=(sessionUsername||session.user.email?.split('@')[0]||'').toUpperCase()+' · '+roleName(role);
+  addMaterial.hidden=!canPermission('products');history.hidden=!active;permissions.hidden=!isDeveloper();medical.hidden=!active;warehouse.hidden=!moderator;receive.hidden=!canPermission('receive');replenish.hidden=!moderator||!canPermission('replenish');reports.hidden=!canPermission('reports');movements.hidden=!canPermission('users')&&(!manager||!canPermission('reports'));medicalStock.hidden=!moderator||!canPermission('read');suppliers.hidden=!manager||!canPermission('stock');$('openStock').hidden=!canPermission('stock');$('navFavorites').hidden=true;$('navAll').hidden=true;$('navRequests').hidden=true;
+  moderation.hidden=medicalStock.hidden&&warehouse.hidden&&receive.hidden&&replenish.hidden;admin.hidden=!manager&&!canPermission('stock')&&!canPermission('users');const roleText=$('userText');if(active)roleText.textContent=(sessionUsername||session.user.email?.split('@')[0]||'').toUpperCase()+' · '+roleName(role,sessionTitle);
   if(active)$('connectionText').textContent='Ligado à nuvem';
   $('dashboardActions').replaceChildren();
   for(const nav of sidebar.querySelectorAll('button.nav-item')){const hidden=nav.closest('[hidden]');if(['signOutBtn','navDashboard','checkUpdatesBtn'].includes(nav.id)||nav.hidden||(hidden&&sidebar.contains(hidden)))continue;const tile=document.createElement('button');tile.type='button';tile.className='dashboard-action';tile.innerHTML=nav.innerHTML;tile.addEventListener('click',()=>nav.click());$('dashboardActions').append(tile);}
@@ -46,4 +47,4 @@
 })();
 
 // Check permission changes in other sessions without requiring another login.
-(()=>{let checking=false;async function refresh(){if(checking||!client||!session||document.hidden)return;checking=true;const id=session.user.id;try{const r=await client.rpc('gestock_access_status');if(r.error||session?.user.id!==id)return;if(r.data.password_required){await window.GestockPasswordGate.check();return;}const next=JSON.stringify([r.data.role,[...(r.data.permissions||[])].sort()]);const current=JSON.stringify([role,[...effectivePermissions].sort()]);if(next!==current){role=r.data.role;effectivePermissions=new Set(r.data.permissions||[]);render();await window.GestockInventory.refresh();}}finally{checking=false;}}setInterval(()=>refresh().catch(()=>{}),3000);window.addEventListener('focus',()=>refresh().catch(()=>{}));})();
+(()=>{let checking=false;async function refresh(){if(checking||!client||!session||document.hidden)return;checking=true;const id=session.user.id;try{const r=await client.rpc('gestock_access_status');if(r.error||session?.user.id!==id)return;if(r.data.password_required){await window.GestockPasswordGate.check();return;}const next=JSON.stringify([r.data.role,[...(r.data.permissions||[])].sort()]);const current=JSON.stringify([role,[...effectivePermissions].sort()]);if(next!==current||sessionTitle!==(r.data.job_title||'')){sessionTitle=r.data.job_title||'';role=r.data.role;effectivePermissions=new Set(r.data.permissions||[]);render();await window.GestockInventory.refresh();}}finally{checking=false;}}setInterval(()=>refresh().catch(()=>{}),3000);window.addEventListener('focus',()=>refresh().catch(()=>{}));})();

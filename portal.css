@@ -62,23 +62,23 @@
   --text: light-dark(#272c34, #edf1f7);
   --muted: light-dark(#4d5664, #bbc5d4);
   --line: light-dark(#c5cad3, #424d60);
-  --gold: light-dark(#af1730, #ff8da1);
+  --gold: light-dark(#af1730, #ff6054);
   color: var(--text);
 }
 .app-shell .sidebar { background: light-dark(#f0f2f5, #171c26); }
 .app-shell .nav-item { color: light-dark(#39424f, #d6ddea); }
 .app-shell .nav-item:hover { background: light-dark(#e1e5ec, #30394b); color: var(--text); }
 .app-shell .nav-item.active {
-  background: light-dark(#f8e3e8, #492538);
-  color: light-dark(#8e1428, #ffadbb);
-  border-color: light-dark(#e7a7b4, #97465d);
+  background: light-dark(#f8e3e8, #581512);
+  color: light-dark(#8e1428, #fff5f2);
+  border-color: light-dark(#e7a7b4, #d73930);
   box-shadow: inset 3px 0 var(--gold);
 }
 .app-shell .side-label,
-.app-shell .eyebrow { color: light-dark(#91172d, #ff97a8); }
+.app-shell .eyebrow { color: light-dark(#91172d, #ff6054); }
 .app-shell .dashboard-panel { background: light-dark(#f4f5f7f2, #191f2bf2); }
 .app-shell .dashboard-action { background: light-dark(#fff, #242c39); color: var(--text); border-color: var(--line); }
-.app-shell .dashboard-action:hover { background: light-dark(#f8e8eb, #402738); border-color: #c85e71; }
+.app-shell .dashboard-action:hover { background: light-dark(#f8e8eb, #461917); border-color: #c85e71; }
 .app-shell .developer-footer { color: light-dark(#303844, #d6ddea); border-color: light-dark(#858e9d, #536075); }
 .app-shell :focus-visible,
 #authDialog :focus-visible { outline-color: var(--gold); }
@@ -92,7 +92,7 @@
 #authDialog label.login-field { background: light-dark(#fff, #242c39); border-color: light-dark(#aeb6c2, #536075) !important; }
 #authDialog label.login-field:focus-within { border-color: light-dark(#687486, #a7b5ca) !important; }
 #authDialog label.login-field.username-found { border-color: light-dark(#237a48, #51ce91) !important; }
-#authDialog label.login-field.username-missing { border-color: light-dark(#b51a33, #ff8497) !important; }
+#authDialog label.login-field.username-missing { border-color: light-dark(#b51a33, #ff6054) !important; }
 #authDialog .login-field input { color: var(--text); }
 #authDialog .login-field input::placeholder,
 #authDialog .field-icon,
@@ -106,7 +106,7 @@
 #authDialog .login-access { background: light-dark(#e9ecf1, #262e3c); border-color: var(--line); color: var(--text); }
 #authDialog .login-access p span { color: var(--muted); }
 #authDialog .login-access svg,
-#authMessage { color: light-dark(#9e1830, #ff97a8); }
+#authMessage { color: light-dark(#9e1830, #ff6054); }
 
 body > .app-version,
 #authDialog .app-version { color: light-dark(#3c4552, #dce4ef); background: light-dark(#f1f3f6, #242c39); border-color: light-dark(#aeb6c2, #536075); }
@@ -117,9 +117,9 @@ dialog:not(#authDialog) {
   --text: light-dark(#272c34, #edf1f7);
   --muted: light-dark(#4d5664, #bbc5d4);
   --line: light-dark(#b8c0cc, #424d60);
-  --gold: light-dark(#af1730, #ff8da1);
+  --gold: light-dark(#af1730, #ff6054);
   --dialog-surface: light-dark(#f4f5f8, #1c2330);
-  --dialog-hover: light-dark(#f9e7eb, #492538);
+  --dialog-hover: light-dark(#f9e7eb, #581512);
   color: var(--text);
   border-color: var(--line);
   background: linear-gradient(125deg, light-dark(#f6f7f9f5, #151a24fa) 25%, light-dark(#eff1f5e8, #191f2bf5) 72%, light-dark(#eff1f5c7, #191f2be8)),
@@ -166,8 +166,8 @@ dialog:not(#authDialog) :is(.btn-primary, .btn-block):hover {
 }
 dialog:not(#authDialog) .admin-tabs [aria-selected=true] {
   background: var(--dialog-hover);
-  border-color: light-dark(#df9eac, #97465d);
-  color: light-dark(#8e1428, #ffadbb);
+  border-color: light-dark(#df9eac, #d73930);
+  color: light-dark(#8e1428, #fff5f2);
 }
 dialog:not(#authDialog) :is(.dialog-note, .group-option:hover) {
   background: light-dark(#e4e8ef, #313c4e);
@@ -199,8 +199,8 @@ dialog:not(#authDialog) .app-version {
 #stockContent .vehicle-checklist legend { color: var(--text); }
 #stockContent label.vehicle-choice { background: light-dark(#fff, #242c39); }
 #stockContent label.vehicle-choice:has(input:checked) { background: var(--dialog-hover) !important; }
-#stockContent .invalid-quantity { color: light-dark(#95172c, #ffadbb); background: light-dark(#f8dde2, #502537); border-color: #ce7181; }
-#stockContent .quantity-error { color: light-dark(#95172c, #ffadbb); }
+#stockContent .invalid-quantity { color: light-dark(#95172c, #fff5f2); background: light-dark(#f8dde2, #641812); border-color: #ce7181; }
+#stockContent .quantity-error { color: light-dark(#95172c, #fff5f2); }
 #stockContent button[data-history-view] { color: light-dark(#176586, #83d6ff); }
 
 /* Dim only the artwork so photos, icons and printed reports retain their colours. */
@@ -252,3 +252,68 @@ dialog:not(#authDialog) .app-version {
 #orderLines tr.chosen { background:var(--dialog-hover); }
 #orderLines .dialog-actions { position:sticky; bottom:0; padding:12px; background:var(--dialog-surface); }
 #newOrder { margin:8px 0; }
+#trashPanel {
+ background:light-dark(#f4f5f7f5,#191f2bf5);
+ color:var(--text);border-color:var(--line);
+}
+#trashPanel .table-heading h3 { color:var(--text); }
+.recycle-row { display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px;border-top:1px solid var(--line);overflow-wrap:anywhere; }
+.recycle-row div { display:grid;gap:6px;min-width:0; }
+.recycle-row small,.recycle-row span,#movementCount {color:var(--muted);}
+.recycle-row .btn { background:light-dark(white,#242c39);border:1px solid var(--line);color:var(--gold);flex:none; }
+.recycle-row .btn:hover { border-color:var(--gold); }
+#movementFilters { display:grid;grid-template-columns: minmax(200px,2fr) minmax(145px,1fr) minmax(155px,1fr) auto;gap:12px;align-items:end; }
+#stockContent #movementFilters label { margin:0;min-width:0; }
+#stockContent #movementFilters :is(input,select) { width:100%;margin:6px 0 0;min-width:0; }
+#ordersBody td:last-child { white-space:normal; }
+@media(max-width:850px){#movementFilters {grid-template-columns:repeat(2,minmax(0,1fr));}.recycle-row{flex-wrap:wrap}}
+form[data-operation="product"] .form-hint { grid-column:1/-1; color:var(--muted); }
+
+#materialPlanForm .material-actions {
+  grid-column:1/-1;
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px;
+  justify-content:space-between;
+}
+#materialPlanForm .btn.save-material { background:#16713d; border-color:#16713d; color:white; }
+#materialPlanForm .btn.save-material:hover { background:#105931; }
+#materialPlanForm .btn.delete-material { background:#bb2026; border-color:#bb2026; color:white; }
+#materialPlanForm .btn.delete-material:hover { background:#95181d; }
+#movementTabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; }
+#stockDialog #movementTabs button[aria-pressed=true] {
+ background:var(--dialog-hover); color:var(--text); border-color:var(--gold);
+ box-shadow:inset 0 -3px var(--gold);
+}
+#movementResults td { overflow-wrap:anywhere; }
+
+#issueConfirmation { width:min(440px,calc(100vw - 32px)); padding:26px; }
+#issueQuestion { margin:0 0 24px; font-size:19px; line-height:1.4; }
+#issueConfirmation .dialog-actions { display:flex; justify-content:flex-end; gap:12px; }
+#issueConfirmation .btn { min-width:90px; }
+#issueForm .btn[data-add-cart], #issueForm .btn[type=submit], #issueConfirmation .btn[value=yes] {
+ background:#16713d; border-color:#16713d; color:white;
+}
+#issueForm .btn[data-add-cart]:hover, #issueForm .btn[type=submit]:hover, #issueConfirmation .btn[value=yes]:hover { background:#105931; }
+#issueForm .btn[data-remove-cart], #issueConfirmation .btn[value=no] { background:#bb2026; border-color:#bb2026; color:white; }
+#issueForm .btn[data-remove-cart]:hover, #issueConfirmation .btn[value=no]:hover { background:#95181d; }
+
+/* Ações CSV do cabeçalho */
+.app-shell :is(#exportBtn, #importLabel) {
+  background: light-dark(#fff, #242c39);
+  color: var(--text);
+  border-color: var(--line);
+}
+.app-shell :is(#exportBtn, #importLabel):is(:hover, :focus-visible, :focus-within) {
+  background: light-dark(#f8e8eb, #461917);
+  border-color: var(--gold);
+}
+.app-shell #importLabel { position: relative; }
+#importLabel #importFile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
