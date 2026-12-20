@@ -1,3 +1,9 @@
+# Gestock 1.4.11
+
+- Redefinição da palavra-passe por número mecanográfico, com troca obrigatória no próximo login.
+- Correção do número de lote no Armazém de Saúde, com motivo e registo no histórico.
+- Confirmações dentro da aplicação para devolver o foco ao fechar.
+
 # Gestock 1.4.10
 
 - Histórico com detalhes imediatamente abaixo da saída selecionada e botão de fecho destacado.

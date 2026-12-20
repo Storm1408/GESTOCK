@@ -81,7 +81,7 @@
   const tabs=$('movementTabs');
   tabs.innerHTML=sections.map(([key,label])=>`<button type="button" class="btn" data-section="${key}">${label}</button>`).join('');
   const actions={
-   'stock:ADJUST':'Correção de stock','stock:REMOVE_LOT':'Eliminação de lote','stock:RESTORE':'Restauro da Reciclagem',
+   'stock:ADJUST':'Correção de stock','stock:CORRECT_LOT':'Correção de lote','stock:REMOVE_LOT':'Eliminação de lote','stock:RESTORE':'Restauro da Reciclagem',
    'material:CREATE':'Criação de material','material:EDIT':'Alteração de material','material:ARCHIVE':'Eliminação de material',
    'supplier:INSERT':'Criação de fornecedor','supplier:UPDATE':'Alteração de fornecedor','supplier:DELETE':'Eliminação de fornecedor',
    'order:CREATE':'Criação de encomenda','order:EDIT':'Alteração de encomenda','order:ARCHIVE':'Eliminação de encomenda',
@@ -205,7 +205,7 @@
  function inventory(where){
   const groups=new Map();for(const b of data.batches){if(Number(b[where])<=0)continue;if(!groups.has(b.product_id))groups.set(b.product_id,[]);groups.get(b.product_id).push(b);}
   const cards=[...groups].sort(([a],[b])=>(product(a)?.name||'').localeCompare(product(b)?.name||'','pt')).map(([id,batches])=>{const p=product(id),total=batches.reduce((sum,b)=>sum+BigInt(b[where]),0n);batches.sort((a,b)=>a.expiry.localeCompare(b.expiry)||a.lot.localeCompare(b.lot,'pt'));
-   return `<section class="inventory-material" data-inventory-product="${esc(id)}" data-material-search="${materialSearchText(p)}"><header>${photo(p)}<div><h4>${esc(p?.name)}</h4><small>${esc(p?.brand)}</small></div><span class="inventory-total">Total: ${total.toLocaleString('pt-PT')}</span></header>${table(['Lote','Validade','Quantidade','Ações'],batches.map(b=>`<tr data-inventory-batch="${esc(b.id)}"><td>${esc(b.lot)}</td><td>${esc(new Date(b.expiry+'T12:00:00').toLocaleDateString('pt-PT'))}</td><td>${b[where]}</td><td><div class="lot-actions">${['developer','admin'].includes(data.role)&&manager()?`<button type="button" class="btn btn-secondary stock-correction-button" data-correct-batch="${esc(b.id)}" data-correct-location="${where}">Corrigir quantidade</button>`:''}${canRemove(where)?`<button type="button" class="btn lot-remove-button" data-remove-lot="${esc(b.id)}" data-remove-location="${where}" aria-label="Eliminar lote ${esc(b.lot)}" title="Eliminar lote">${svg.trash}<span>Eliminar lote</span></button>`:''}</div></td></tr>`))}</section>`;
+   return `<section class="inventory-material" data-inventory-product="${esc(id)}" data-material-search="${materialSearchText(p)}"><header>${photo(p)}<div><h4>${esc(p?.name)}</h4><small>${esc(p?.brand)}</small></div><span class="inventory-total">Total: ${total.toLocaleString('pt-PT')}</span></header>${table(['Lote','Validade','Quantidade','Ações'],batches.map(b=>`<tr data-inventory-batch="${esc(b.id)}"><td>${esc(b.lot)}</td><td>${esc(new Date(b.expiry+'T12:00:00').toLocaleDateString('pt-PT'))}</td><td>${b[where]}</td><td><div class="lot-actions">${['developer','admin'].includes(data.role)&&manager()?`<button type="button" class="btn btn-secondary stock-correction-button" data-correct-batch="${esc(b.id)}" data-correct-location="${where}">Corrigir quantidade</button>${where==='central'?`<button type="button" class="btn btn-secondary stock-correction-button" data-correct-lot="${esc(b.id)}">Corrigir lote</button>`:''}`:''}${canRemove(where)?`<button type="button" class="btn lot-remove-button" data-remove-lot="${esc(b.id)}" data-remove-location="${where}" aria-label="Eliminar lote ${esc(b.lot)}" title="Eliminar lote">${svg.trash}<span>Eliminar lote</span></button>`:''}</div></td></tr>`))}</section>`;
   });
   return '<h3>'+(where==='medical'?'Posto Médico':'Inventário do Armazém de Saúde')+'</h3>'+materialSearchBar()+'<div id="materialListResults">'+(cards.join('')||'<p>Sem lotes com quantidade disponível.</p>')+'</div>'+'<div id="stockCorrectionEditor"></div>';
  }
@@ -330,7 +330,7 @@
   const deleteSupplier=e.target.closest('[data-delete-supplier]');
   if(deleteSupplier){
    const supplier=data.planning.suppliers.find(s=>s.id===deleteSupplier.dataset.deleteSupplier);
-   if(confirm('Eliminar '+supplier.name+'? Os materiais associados ficam sem fornecedor.')){
+   if(await confirmGestock('Eliminar '+supplier.name+'? Os materiais associados ficam sem fornecedor.')){
     await run('supplier',{p_id:supplier.id,p_delete:true},'Fornecedor eliminado.');
    }
    return;
@@ -343,7 +343,7 @@
     notify('Não é possível apagar um material com stock no Armazém de Saúde ou no Posto Médico.');
     return;
    }
-   if(confirm('Mover «'+(p.brand ? p.name+' · '+p.brand : p.name)+'» para a Reciclagem? O histórico será mantido.')){
+   if(await confirmGestock('Mover «'+(p.brand ? p.name+' · '+p.brand : p.name)+'» para a Reciclagem? O histórico será mantido.')){
     await run('archive_material',{p_product:p.id},'Material movido para a Reciclagem.');
    }
    return;
@@ -386,6 +386,24 @@
   const pick=e.target.closest('[data-pick]');if(pick){const box=pick.closest('.material-picker'),p=product(pick.dataset.pick);box.querySelector('[name=p_product]').value=p.id;box.querySelector('[data-product-search]').value=(p.brand ? p.name+' · '+p.brand : p.name);box.querySelector('[data-product-search]').setAttribute('aria-expanded','false');box.querySelector('.material-suggestions').hidden=true;box.querySelector('.selection-hint').textContent='Material selecionado.';return;}
   if(e.target.closest('[data-add-cart]')){const form=$('issueForm'),id=selected(form),q=readQuantity(form.querySelector('[name=quantity]'));if(cart.some(l=>l.product===id))throw Error('O material já está nesta saída. Remove-o para alterar a quantidade.');invalidProducts.delete(id);cart.push({product:id,quantity:q});$('issueCart').innerHTML=cartHTML();$('stockStatus').textContent=roleName(data.role,sessionTitle);form.querySelector('.selection-hint').textContent='Seleciona um dos materiais sugeridos.';form.querySelector('[name=p_product]').value='';form.querySelector('[data-product-search]').value='';form.querySelector('[name=quantity]').value='';return;}
   const remove=e.target.closest('[data-remove-cart]');if(remove){invalidProducts.delete(remove.dataset.removeCart);cart=cart.filter(l=>l.product!==remove.dataset.removeCart);$('issueCart').innerHTML=cartHTML();return;}
+  const lotCorrection=e.target.closest('[data-correct-lot]');
+  if(lotCorrection&&page==='warehouse'&&['developer','admin'].includes(data.role)&&manager()){
+   const batch=data.batches.find(row=>row.id===lotCorrection.dataset.correctLot);
+   if(!batch)return;
+   const editor=$('stockCorrectionEditor');
+   editor.innerHTML=`<h3>Corrigir lote · ${esc(product(batch.product_id)?.name)}</h3>
+    <p>A correção aplica-se ao lote no Armazém de Saúde e no Posto Médico, se existir stock em ambos.</p>
+    <form id="lotCorrectionForm">
+     <input type="hidden" name="p_batch" value="${esc(batch.id)}">
+     <input type="hidden" name="p_expected_lot" value="${esc(batch.lot)}">
+     <label>Número do lote<input name="p_lot" value="${esc(batch.lot)}" required maxlength="120"></label>
+     <label>Motivo da correção<input name="p_reason" required minlength="3" maxlength="300"></label>
+     <button class="btn btn-primary">Guardar correção</button>
+    </form>`;
+   editor.scrollIntoView({block:'nearest'});
+   editor.querySelector('[name=p_lot]').focus({preventScroll:true});
+   return;
+  }
   const correction=e.target.closest('[data-correct-batch]');if(correction&&['developer','admin'].includes(data.role)&&manager()){
    const b=data.batches.find(x=>x.id===correction.dataset.correctBatch),location=correction.dataset.correctLocation,p=product(b.product_id);
    $('stockCorrectionEditor').innerHTML=`<h3>Corrigir stock · ${esc(p.name)}</h3><p>${location==='central'?'Armazém de Saúde':'Posto Médico'} · ${esc(p.brand)} · Lote ${esc(b.lot)} · Validade ${esc(b.expiry)} · Quantidade atual: ${b[location]}</p><form id="stockAdjustmentForm"><input type="hidden" name="p_batch" value="${esc(b.id)}"><input type="hidden" name="p_location" value="${esc(location)}"><input type="hidden" name="p_expected" value="${b[location]}">${quantity('p_quantity',true,true)}<label>Motivo da correção<input name="p_reason" required minlength="3" maxlength="300" placeholder="Ex.: Quantidade incorreta na entrada"></label><button class="btn btn-primary">Guardar correção</button></form>`;
@@ -434,6 +452,10 @@
    return;
   }
   if(f.getAttribute('id')==='removeLotForm'){const args=Object.fromEntries(new FormData(f));args.p_expected=Number(args.p_expected);await run('remove_lot',args,'Lote eliminado deste local com sucesso.');return;}
+  if(f.id==='lotCorrectionForm'){
+   await run('correct_lot',Object.fromEntries(new FormData(f)),'Lote corrigido com sucesso.');
+   return;
+  }
   if(f.getAttribute('id')==='stockAdjustmentForm'){const args=Object.fromEntries(new FormData(f));args.p_quantity=readQuantity(f.querySelector('[name=p_quantity]'),true);args.p_expected=Number(args.p_expected);await run('adjust',args,'Quantidade corrigida com sucesso.');return;}
   if(f.getAttribute('id')==='pdfReportForm'){busy=true;try{const fd=new FormData(f);const report=await rpc('report',{p_kind:fd.get('kind'),p_start:fd.get('start')||null,p_end:fd.get('end')||null});const r=await window.spawnVault.saveReport(report);$('stockStatus').textContent=r.cancelled?'Exportação cancelada.':'Relatório PDF guardado.';}finally{busy=false;}return;}
   if(f.getAttribute('id')==='productEditForm'){busy=true;let uploaded=null;try{const fd=new FormData(f),p=product(fd.get('id')),file=fd.get('image');let img=fd.get('remove')?null:p.image_path;
@@ -454,7 +476,7 @@
  async function vehicles(){const s=await rpc('snapshot');const host=$('adminVehiclesPanel');host.innerHTML=`<h3>Veículos</h3><form id="vehicleForm"><input type="hidden" name="id"><label>Designação<input name="name" required maxlength="80" placeholder="Ex.: ABSC 01"></label><button class="btn btn-primary">Guardar veículo</button></form><div>${s.vehicles.map(v=>`<div class="vehicle-admin-row"><strong>${esc(v.name)}</strong><button class="btn btn-secondary" data-vehicle-edit="${esc(v.id)}" data-vehicle-name="${esc(v.name)}">Editar</button><button class="btn btn-secondary" data-vehicle-delete="${esc(v.id)}">Eliminar</button></div>`).join('')||'<p>Sem veículos registados.</p>'}</div>`;}
  document.addEventListener('admin-tab-selected',e=>{if(e.target.id==='adminVehiclesTab')vehicles().catch(e=>notify(e.message));});
  document.addEventListener('submit',async e=>{if(e.target.getAttribute('id')!=='vehicleForm')return;e.preventDefault();if(busy)return;busy=true;try{const fd=new FormData(e.target);await rpc('vehicle',{p_name:fd.get('name'),p_id:fd.get('id')||null});await vehicles();notify('Veículo guardado.','success');}catch(e){notify(e.message);}finally{busy=false;}});
- document.addEventListener('click',async e=>{const edit=e.target.closest('[data-vehicle-edit]'),del=e.target.closest('[data-vehicle-delete]');if(edit){const f=$('vehicleForm');f.elements.id.value=edit.dataset.vehicleEdit;f.elements.name.value=edit.dataset.vehicleName;}if(del&&!busy&&confirm('Eliminar este veículo da lista? O histórico de saídas será preservado.')){busy=true;try{await rpc('vehicle',{p_name:'',p_id:del.dataset.vehicleDelete,p_delete:true});await vehicles();}catch(err){notify(err.message);}finally{busy=false;}}});
+ document.addEventListener('click',async e=>{const edit=e.target.closest('[data-vehicle-edit]'),del=e.target.closest('[data-vehicle-delete]');if(edit){const f=$('vehicleForm');f.elements.id.value=edit.dataset.vehicleEdit;f.elements.name.value=edit.dataset.vehicleName;}if(del&&!busy&&await confirmGestock('Eliminar este veículo da lista? O histórico de saídas será preservado.')){busy=true;try{await rpc('vehicle',{p_name:'',p_id:del.dataset.vehicleDelete,p_delete:true});await vehicles();}catch(err){notify(err.message);}finally{busy=false;}}});
  window.GestockInventory={open:show,refresh:async()=>{if($('stockDialog').open&&!busy)await load();}};
  setInterval(()=>{if(actor&&session?.user.id!==actor){generation++;actor=null;data=null;restockRequest=null;cart=[];invalidProducts.clear();request=crypto.randomUUID();imageURLs.clear();if($('stockDialog').open)$('stockDialog').close();}},500);
 })();

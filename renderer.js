@@ -98,7 +98,7 @@ async function saveItem(item){
    if(oldPath&&oldPath!==path)await client.storage.from(IMAGE_BUCKET).remove([oldPath]);
  }catch(e){if(newPath&&!committed)await client.storage.from(IMAGE_BUCKET).remove([newPath]);throw e;}
 }
-async function deleteItem(id){if(!isAdmin())return;if(!confirm('Mover este item para a reciclagem?'))return;try{const {data,error}=await client.from('items').update({deleted_at:new Date().toISOString()}).eq('id',id).select('id');if(error)throw error;if(!data?.length)throw Error('Sem permissão.');await loadOnline();notify('Item movido para a reciclagem.','success')}catch(e){notify(`Erro: ${e.message}`)}}
+async function deleteItem(id){if(!isAdmin())return;if(!await confirmGestock('Mover este item para a reciclagem?'))return;try{const {data,error}=await client.from('items').update({deleted_at:new Date().toISOString()}).eq('id',id).select('id');if(error)throw error;if(!data?.length)throw Error('Sem permissão.');await loadOnline();notify('Item movido para a reciclagem.','success')}catch(e){notify(`Erro: ${e.message}`)}}
 function openItem(item=null){if(item?!isAdmin():!canCreate())return;pendingRequestId=null; if(!groups.some(g=>g.parent_id)){notify('É necessário um subgrupo para adicionar itens ao catálogo antigo.');return;}$('itemForm').reset();pendingImage=null;removeImage=false;$('itemImagePreview').src=item?.id&&imageUrls.has(item.id)?imageUrls.get(item.id):'';$('itemImagePreview').hidden=!Boolean(item?.id&&imageUrls.has(item.id));$('removeImageBtn').hidden=!Boolean(item?.image_path);$('itemImage').value='';$('itemId').value=item?.id||'';$('itemName').value=item?.name||'';$('itemSpawn').value=item?.spawn||'';$('itemDescription').value=item?.description||'';$('dialogTitle').textContent=item?'Editar item':'Adicionar item';renderGroupOptions(item?.group_id||groups.find(g=>g.id===$('categoryFilter').value&&g.parent_id)?.id||null);$('dialogNote').textContent='Cada item pertence a um único grupo existente.';$('itemDialog').showModal();}
 function showLogin(){$('appShell').hidden=true;if(!$('authDialog').open)$('authDialog').showModal();}
 function updateConnection(){const online=Boolean(client&&session);$('connectionDot').classList.toggle('online',online);$('connectionText').textContent=online?'Ligado à nuvem':(onlineConfigured()?'Sessão não iniciada':'Modo local');$('userText').textContent=session?.user?.email?`${(sessionUsername||session.user.email).toUpperCase()} · ${roleName(role,sessionTitle)}`:(onlineConfigured()?'Clica para iniciar sessão':'Dados neste computador');$('syncPill').textContent=online?'Sincronizado':(onlineConfigured()?'Sem sessão':'Local');$('syncPill').classList.toggle('online-pill',online);}
@@ -205,7 +205,7 @@ async function loadAdminPanel(){
 }
 $('manageUsersBtn').addEventListener('click',async()=>{if(!canPermission('users')&&!canPermission('vehicles'))return;$('adminDialog').showModal();try{await loadAdminPanel()}catch(e){notify(`Erro no painel: ${e.message}`)}});
 $('closeAdmin').addEventListener('click',()=>$('adminDialog').close());
-$('userManagerList').addEventListener('change',async e=>{const el=e.target.closest('[data-user-role]');if(!el)return;if(!confirm('Alterar o cargo deste utilizador?')){await loadAdminPanel();return;}try{const {error}=await client.rpc('gestock_set_role',{p_user:el.dataset.userRole,p_role:el.value});if(error)throw error;await loadAdminPanel();notify('Cargo atualizado.','success')}catch(err){notify(`Erro: ${err.message}`);await loadAdminPanel();}});
+$('userManagerList').addEventListener('change',async e=>{const el=e.target.closest('[data-user-role]');if(!el)return;if(!await confirmGestock('Alterar o cargo deste utilizador?')){await loadAdminPanel();return;}try{const {error}=await client.rpc('gestock_set_role',{p_user:el.dataset.userRole,p_role:el.value});if(error)throw error;await loadAdminPanel();notify('Cargo atualizado.','success')}catch(err){notify(`Erro: ${err.message}`);await loadAdminPanel();}});
 
 // Navegação, pedidos, reciclagem e atualização.
 $('navDashboard').addEventListener('click',()=>{view='dashboard';render()});
@@ -233,7 +233,7 @@ $('requestsList').addEventListener('click',async e=>{
   }
   if(b.dataset.cancelRequest){
    if(req.requested_by!==session.user.id||req.status!=='pending')return;
-   if(!confirm('Eliminar este pedido pendente?'))return;
+   if(!await confirmGestock('Eliminar este pedido pendente?'))return;
   }
   requestActionsBusy.add(id);b.disabled=true;let result;
   if(b.dataset.reject){if(!canReview()||req.status!=='pending')return;result=await client.rpc('spawnvault_review_request',{request_id:id,decision:'rejected'});}
@@ -289,7 +289,7 @@ $('recycleDelete').addEventListener('click',async ()=>{
  if(!isAdmin()||recycleDeleting||trashIncomplete||!trash.length)return;
  if(!recycleSelecting){recycleSelecting=true;renderTrash();$('recycleSelectAll').focus();return;}
  const selected=trash.filter(entry=>recycleSelection.has(recycleKey(entry)));
- if(!selected.length||!confirm('Eliminar definitivamente '+selected.length+(selected.length===1?' registo':' registos')+' da Reciclagem? Esta ação não pode ser desfeita.'))return;
+ if(!selected.length||!await confirmGestock('Eliminar definitivamente '+selected.length+(selected.length===1?' registo':' registos')+' da Reciclagem? Esta ação não pode ser desfeita.'))return;
  const account=session?.user.id;
  recycleDeleting=true;
  renderTrash();
@@ -311,7 +311,7 @@ $('trashList').addEventListener('click',async e=>{
  const button=e.target.closest('[data-restore]');
  if(!button||!isAdmin())return;
  const entry=trash.find(x=>x.id===button.dataset.restore);
- if(!entry||entry.changed||!confirm('Restaurar '+entry.name+'?'+(entry.kind==='lot'?' Confirma que a quantidade física corresponde à indicada.':'')))return;
+ if(!entry||entry.changed||!await confirmGestock('Restaurar '+entry.name+'?'+(entry.kind==='lot'?' Confirma que a quantidade física corresponde à indicada.':'')))return;
  button.disabled=true;
  try{
   if(entry.kind==='catalog'){
@@ -364,7 +364,7 @@ $('adminDialog').addEventListener('close', () => {
 $('userManagerList').addEventListener('click', async event => {
  const button = event.target.closest('[data-delete-account]');
  if (!button || button.disabled || !canPermission('users')) return;
- if (!confirm('Eliminar a conta ' + button.dataset.accountName + '? O acesso será retirado e o histórico ficará disponível.')) return;
+ if (!await confirmGestock('Eliminar a conta ' + button.dataset.accountName + '? O acesso será retirado e o histórico ficará disponível.')) return;
  button.disabled = true;
  try {
   const {error} = await client.rpc('gestock_delete_account', {p_user:button.dataset.deleteAccount});
@@ -377,3 +377,47 @@ $('userManagerList').addEventListener('click', async event => {
   button.disabled = false;
  }
 });
+
+let resettingAccountPassword=false;
+$('resetPasswordBtn').addEventListener('click',()=>{
+ if(!canPermission('users'))return;
+ $('resetPasswordForm').reset();
+ $('resetPasswordStatus').textContent='';
+ $('resetPasswordDialog').showModal();
+});
+$('closeResetPassword').addEventListener('click',()=>{
+ if(!resettingAccountPassword)$('resetPasswordDialog').close();
+});
+$('resetPasswordDialog').addEventListener('cancel',event=>{
+ if(resettingAccountPassword)event.preventDefault();
+});
+$('resetPasswordForm').addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(resettingAccountPassword||!canPermission('users'))return;
+ const employeeNumber=$('resetPasswordEmployee').value.trim();
+ if(!/^[0-9]{7,8}$/.test(employeeNumber))return;
+ resettingAccountPassword=true;
+ $('confirmResetPassword').disabled=true;
+ $('resetPasswordStatus').textContent='A redefinir…';
+ try{
+  await accountService({action:'reset-password',employeeNumber});
+  $('resetPasswordDialog').close();
+  notify('Palavra-passe redefinida. A troca será obrigatória no próximo login.','success');
+ }catch(error){$('resetPasswordStatus').textContent=error.message;}
+ finally{resettingAccountPassword=false;$('confirmResetPassword').disabled=false;}
+});
+
+async function confirmGestock(message) {
+ const dialog = $('actionConfirmation');
+ if (dialog.open) return false;
+ const previousFocus = document.activeElement;
+ dialog.returnValue = '';
+ $('actionConfirmationMessage').textContent = message;
+ const result = new Promise(resolve => {
+  dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), {once:true});
+ });
+ dialog.showModal();
+ const confirmed = await result;
+ if (previousFocus?.isConnected && !previousFocus.disabled) previousFocus.focus({preventScroll:true});
+ return confirmed;
+}

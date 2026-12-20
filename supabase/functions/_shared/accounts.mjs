@@ -58,6 +58,26 @@ export function createAccountHandler(env){
     if(!completed.ok)return respond(503,{error:'A palavra-passe foi alterada, mas falta confirmar o acesso. Tenta novamente com outra palavra-passe.'});
     return respond(200,{changed:true});
    }
+   if(body.action==='reset-password'){
+    const token=request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if(!token)return respond(401,{error:'Sessão inválida.'});
+    const caller=await api('/auth/v1/user',undefined,{method:'GET',key:env.publicKey,token});
+    if(!caller.ok||!caller.data?.id)return respond(401,{error:'Sessão inválida.'});
+    const allowed=await api('/rest/v1/rpc/gestock_can',{p_action:'users'},{key:env.publicKey,token});
+    if(!allowed.ok)return respond(503,{error:'Não foi possível verificar as permissões.'});
+    if(allowed.data!==true)return respond(403,{error:'Sem permissão para redefinir palavras-passe.'});
+    const employeeNumber=typeof body.employeeNumber==='string'?body.employeeNumber.trim():'';
+    if(!employeeNumberPattern.test(employeeNumber))return respond(400,{error:'Indica um número mecanográfico com 7 ou 8 algarismos.'});
+    const result=await api('/rest/v1/rpc/gestock_reset_account_password',{
+     p_actor:caller.data.id,p_employee:employeeNumber,p_hash:await env.hashInitialPassword(initialPassword)
+    });
+    if(!result.ok){
+     if(result.data?.code==='42501')return respond(403,{error:'Sem permissão para redefinir esta conta.'});
+     if(result.data?.code==='P0001')return respond(400,{error:result.data.message});
+     return respond(503,{error:'Não foi possível redefinir a palavra-passe.'});
+    }
+    return respond(200,{changed:true});
+   }
    if(body.action==='create'){
     const token=request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
     if(!token)return respond(401,{error:'Inicia sessão como administrador.'});

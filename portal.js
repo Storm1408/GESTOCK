@@ -26,7 +26,7 @@
  const credit=document.createElement('div');credit.className='login-credit';credit.textContent=footer.textContent;document.querySelector('.auth-stage').append(credit);
  const dashboard=$('dashboardPanel');dashboard.innerHTML='<h3>O que pretendes fazer?</h3><div id="dashboardActions" class="dashboard-actions"></div><div id="dashboardGrid" hidden></div><div id="dashboardRecent" hidden></div>';
  function sync(){
-  $('adminVehiclesTab').hidden=!canPermission('vehicles');$('adminUsersTab').hidden=!canPermission('users');$('newUserBtn').hidden=!canPermission('users');$('adminBlocksTab').hidden=!isAdmin();
+  $('adminVehiclesTab').hidden=!canPermission('vehicles');$('adminUsersTab').hidden=!canPermission('users');$('newUserBtn').hidden=!canPermission('users');$('resetPasswordBtn').hidden=!canPermission('users');$('adminBlocksTab').hidden=!isAdmin();
   const active=Boolean(session),manager=active&&['developer','admin'].includes(role),moderator=active&&['developer','admin','moderator'].includes(role);
   orders.hidden=!manager||!canPermission("reports");
   alerts.hidden=!manager||!canPermission("read");

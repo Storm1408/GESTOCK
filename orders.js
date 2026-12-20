@@ -114,7 +114,7 @@
   }
 
   async function archive(order){
-    if (!order || !confirm('Mover '+order.number+' para a Reciclagem? O número continua reservado.')) return;
+    if (!order || !await confirmGestock('Mover '+order.number+' para a Reciclagem? O número continua reservado.')) return;
     const token=generation;
     saving=true;
     body.inert=$('closeOrders').disabled=true;
