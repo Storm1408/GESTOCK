@@ -42,3 +42,7 @@
 #stockAlertsContent .stock-scroll + h3 { margin-top: 24px; }
 #stockAlertsContent .stock-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
 #stockAlertsContent table { min-width: 490px; }
+
+/* Keep the telephone hint below the aligned controls. */
+#stockContent #supplierForm { align-items: start; }
+#stockContent #supplierForm > .btn { margin-top: calc(1.5em + 7px); }

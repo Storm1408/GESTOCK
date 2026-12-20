@@ -135,6 +135,11 @@ for(const minimum of [10,0,null]){
  assert.equal(created.central_minimum,minimum);
  assert.equal(created.supplier_id,company);
 }
+await db.exec(fs.readFileSync('supabase/migrations/20261220161335_gestock_optional_product_brand.sql','utf8'));
+const noBrand=(await as('dev',"select gestock_create_material('Sem marca',null,null,null) id"))[0].id;
+assert.equal((await db.query('select brand from gestock_products where id=$1',[noBrand])).rows[0].brand,'');
+await as('dev',"select gestock_product_edit($1,'Sem marca editado',null)",[noBrand]);
+assert.equal((await db.query('select brand from gestock_products where id=$1',[noBrand])).rows[0].brand,'');
 console.log('Material creation and rollback passed.');
 await require('./tests-internal-code.cjs')({db,as,plan,product});
 await require('./tests-job-titles.cjs')({db,as,deny,ids});

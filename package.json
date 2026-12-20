@@ -1,6 +1,6 @@
 {
   "name": "gestock",
-  "version": "1.4.5",
+  "version": "1.4.6",
   "description": "Gestão de stocks do Posto Médico e Armazém de Saúde",
   "main": "main.js",
   "scripts": {

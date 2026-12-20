@@ -39,7 +39,6 @@
     <main class="main">
       <header class="topbar">
         <div><div class="eyebrow">CATÁLOGO DE ITENS</div><h2>Catálogo de materiais</h2></div>
-        <div class="top-actions"><button class="btn btn-secondary" id="exportBtn">Exportar CSV</button><label class="btn btn-secondary file-label" id="importLabel">Importar CSV<input type="file" id="importFile" accept=".csv,text/csv"></label><button class="btn btn-primary" id="addBtn">＋ Adicionar item</button></div>
       </header>
       <section class="dashboard-panel" id="dashboardPanel"><h3>Visão geral</h3><div class="dashboard-grid" id="dashboardGrid"></div><h3>Últimos itens</h3><div id="dashboardRecent"></div></section><section class="toolbar" id="catalogToolbar">
         <div class="search-wrap"><span>⌕</span><input id="searchInput" type="search" placeholder="Pesquisar por item, spawn ou grupo..."></div>
@@ -54,7 +53,7 @@
       <section class="table-card" id="catalogPanel">
         <div class="table-heading"><div><h3>Itens registados</h3><p>Seleciona o spawn para o copiares instantaneamente.</p></div><span class="pill" id="syncPill">Local</span></div>
         <div class="cards-grid" id="itemsCards" hidden></div><div class="table-scroll" id="itemsTable"><table><thead><tr><th>NOME DO ITEM</th><th>NOME DE SPAWN</th><th>GRUPO</th><th>DESCRIÇÃO</th><th></th></tr></thead><tbody id="itemsBody"></tbody></table></div>
-        <div id="emptyState" class="empty-state"><div class="empty-icon">⌕</div><h3>Ainda não existem itens</h3><p>Adiciona um item ou importa um ficheiro CSV para começar.</p><button class="btn btn-primary" id="emptyAddBtn">＋ Adicionar primeiro item</button></div>
+        <div id="emptyState" class="empty-state"><div class="empty-icon">⌕</div><h3>Ainda não existem itens</h3><p></p><button class="btn btn-primary" id="emptyAddBtn">＋ Adicionar primeiro item</button></div>
         <div class="table-footer"><span id="footerCount">0 itens</span><span>Gestock <span class="muted">· Gestão de stocks</span></span></div>
       </section>
       <section class="feature-panel" id="requestsPanel" hidden><div class="table-heading"><h3>Pedidos de itens</h3><div class="request-actions"><button class="btn btn-secondary" id="requestArchiveBtn" aria-pressed="false">Arquivo (0)</button><button class="btn btn-primary" id="newRequestBtn">＋ Sugerir item</button></div></div><p id="requestMigrationHint" class="dialog-note" hidden>As novas opções dos pedidos precisam da migração v2.4 no Supabase. Contacta um administrador.</p><div id="requestsList"></div></section><section class="feature-panel" id="trashPanel" hidden><div class="table-heading"><h3>Reciclagem</h3></div><div id="trashList"></div></section><footer>Catálogo partilhado · As alterações são protegidas por permissões no Supabase.</footer>

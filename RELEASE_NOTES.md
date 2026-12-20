@@ -1,3 +1,9 @@
+# Gestock 1.4.6
+
+- Campos e botão alinhados no formulário de fornecedores, com a nota por baixo do telefone.
+- Cabeçalho do catálogo sem os três comandos antigos. A exportação continua disponível em Relatórios.
+- Marca opcional ao adicionar ou editar materiais.
+
 # Gestock 1.4.5
 
 - Reciclagem com restauro de materiais, lotes, veículos, fornecedores e encomendas. Materiais com stock não podem ser apagados.
