@@ -1,3 +1,10 @@
+# Gestock 1.4.9
+
+- Configurar e Editar abrem imediatamente abaixo do material selecionado.
+- Pesquisa de materiais sem acentos nas listas e nas sugestões, incluindo o levantamento do Posto Médico.
+- Botão Guardar alterações a verde no formulário de edição.
+- Botões da confirmação de saída centrados e fecho das janelas com um X branco num círculo vermelho.
+
 # Gestock 1.4.8
 
 - Corrige o alinhamento em Administração → Utilizadores. Os dados da conta ficam numa linha própria e os comandos ajustam-se à largura da janela.

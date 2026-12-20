@@ -276,8 +276,10 @@ form[data-operation="product"] .form-hint { grid-column:1/-1; color:var(--muted)
   gap:12px;
   justify-content:space-between;
 }
-#materialPlanForm .btn.save-material { background:#16713d; border-color:#16713d; color:white; }
-#materialPlanForm .btn.save-material:hover { background:#105931; }
+#materialPlanForm .btn.save-material,
+#productEditForm .btn.btn-primary { background:#16713d; border-color:#16713d; color:white; }
+#materialPlanForm .btn.save-material:hover,
+#productEditForm .btn.btn-primary:hover { background:#105931; }
 #materialPlanForm .btn.delete-material { background:#bb2026; border-color:#bb2026; color:white; }
 #materialPlanForm .btn.delete-material:hover { background:#95181d; }
 #movementTabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; }
@@ -289,7 +291,7 @@ form[data-operation="product"] .form-hint { grid-column:1/-1; color:var(--muted)
 
 #issueConfirmation { width:min(440px,calc(100vw - 32px)); padding:26px; }
 #issueQuestion { margin:0 0 24px; font-size:19px; line-height:1.4; }
-#issueConfirmation .dialog-actions { display:flex; justify-content:flex-end; gap:12px; }
+#issueConfirmation .dialog-actions { display:flex; justify-content:center; gap:12px; }
 #issueConfirmation .btn { min-width:90px; }
 #issueForm .btn[data-add-cart], #issueForm .btn[type=submit], #issueConfirmation .btn[value=yes] {
  background:#16713d; border-color:#16713d; color:white;
@@ -339,4 +341,23 @@ form[data-operation="product"] .form-hint { grid-column:1/-1; color:var(--muted)
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
+}
+
+dialog button.dialog-close {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  flex: none;
+  padding: 0;
+  border: 1px solid #b91535;
+  border-radius: 50%;
+  background: #b91535;
+  color: #fff;
+  font: 700 23px/1 "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+dialog button.dialog-close:hover {
+  background: #94122c;
+  border-color: #94122c;
 }

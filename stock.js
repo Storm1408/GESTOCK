@@ -58,7 +58,7 @@
   }else if(page==='manage'){
    const codes=new Map(s.planning?.products.map(p=>[p.id,p.restock_order]));
    body='<h3>Gestão de Material</h3>'+materialSearchBar();
-   body+=`<div class="stock-product-list" id="materialListResults">${s.products.map(p=>`<div class="product-management-row" data-material-search="${materialSearchText(p,codes.get(p.id))}">${photo(p)}<div><strong>${codes.has(p.id)?esc(codes.get(p.id))+" · ":""}${esc(p.name)}</strong><small>${esc(p.brand)}</small></div>${can('images')?`<button type="button" class="btn btn-secondary" data-edit-product="${esc(p.id)}">Editar / imagem</button>`:''}${s.planning?`<button type="button" class="btn btn-secondary" data-material-plan="${esc(p.id)}">Configurar</button>`:''}</div>`).join('')||'<p>Ainda não existem materiais.</p>'}</div><div id="productEditor"></div>`;
+   body+=`<div class="stock-product-list" id="materialListResults">${s.products.map(p=>`<div class="managed-material" data-material-search="${materialSearchText(p,codes.get(p.id))}"><div class="product-management-row">${photo(p)}<div><strong>${codes.has(p.id)?esc(codes.get(p.id))+" · ":""}${esc(p.name)}</strong><small>${esc(p.brand)}</small></div>${can('images')?`<button type="button" class="btn btn-secondary" data-edit-product="${esc(p.id)}">Editar</button>`:''}${s.planning?`<button type="button" class="btn btn-secondary" data-material-plan="${esc(p.id)}">Configurar</button>`:''}</div></div>`).join('')||'<p>Ainda não existem materiais.</p>'}</div>`;
   }else if(page==='permissions'){
    if(s.role==='developer')body=`<h3>Permissões por cargo</h3>${table(['Permissão',roles.admin,roles.moderator,'Utilizador'],Object.entries(names).map(([a,label])=>`<tr><td>${label}</td>${['admin','moderator','user'].map(r=>{if((a==='remove_medical_lot'&&r==='user')||(a==='remove_central_lot'&&r!=='admin'))return '<td><span class="permission-minimum">Requer '+(a==='remove_medical_lot'?'Armazém ou PM':'Secção')+'</span></td>';return `<td><input type="checkbox" data-permission="${a}" data-role="${r}" aria-label="${esc(roles[r]+' - '+label)}" ${s.matrix.some(p=>p.role===r&&p.action===a)?'checked':''}></td>`;}).join('')}</tr>`))}<p>Os dois cargos de cada coluna partilham as mesmas permissões. As alterações aplicam-se de imediato no servidor. O Developer mantém acesso total e exclusivo ao seu cargo.</p>`;
    else body='<p>Apenas o Developer pode gerir as permissões.</p>';
@@ -267,13 +267,28 @@
  $('stockContent').addEventListener('invalid',e=>{
   if(e.target.name==='p_phone')e.target.setCustomValidity(phoneError);
  },true);
+ function openProductEditor(button, content) {
+  const material = button.closest('.managed-material');
+  if (!material) return;
+  $('productEditor')?.remove();
+  const editor = document.createElement('div');
+  editor.id = 'productEditor';
+  editor.innerHTML = content;
+  material.append(editor);
+  editor.scrollIntoView({block:'nearest'});
+ }
+ function normalizeMaterialSearch(text) {
+  return String(text??'').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt');
+ }
+ function materialSearchTerms(value) {
+  return normalizeMaterialSearch(value).trim().split(/\s+/).filter(Boolean);
+ }
  function filterMaterials(value) {
-  const normalize = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt');
-  const terms = normalize(value).trim().split(/\s+/).filter(Boolean);
+  const terms = materialSearchTerms(value);
   const rows = $('materialListResults').querySelectorAll('[data-material-search]');
   let matches = 0;
   for (const row of rows) {
-   const text = normalize(row.dataset.materialSearch);
+   const text = normalizeMaterialSearch(row.dataset.materialSearch);
    row.hidden = !terms.every(term => text.includes(term));
    if (!row.hidden) matches++;
   }
@@ -289,8 +304,12 @@
   }
   if(!input.matches('[data-product-search]'))return;
   const box=input.closest('.material-picker'),list=box.querySelector('.material-suggestions');box.querySelector('[name=p_product]').value='';box.querySelector('.selection-hint').textContent='Seleciona um dos materiais sugeridos.';
-  const q=input.value.trim().toLocaleLowerCase('pt');const matches=q?data.products.filter(p=>(p.name+' '+p.brand).toLocaleLowerCase('pt').includes(q)).slice(0,12):[];
-  list.innerHTML=matches.map(p=>`<button type="button" role="option" data-pick="${esc(p.id)}">${photo(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.brand)}</small></span></button>`).join('')||'<p>Sem materiais encontrados.</p>';list.hidden=!q;input.setAttribute('aria-expanded',String(Boolean(q)));
+  const terms=materialSearchTerms(input.value);
+  const matches=terms.length?data.products.filter(p=>{
+   const text=normalizeMaterialSearch([p.name,p.brand,p.restock_order].filter(v=>v!=null).join(' '));
+   return terms.every(term=>text.includes(term));
+  }).slice(0,12):[];
+  list.innerHTML=matches.map(p=>`<button type="button" role="option" data-pick="${esc(p.id)}">${photo(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.brand)}</small></span></button>`).join('')||'<p>Sem materiais encontrados.</p>';list.hidden=!terms.length;input.setAttribute('aria-expanded',String(terms.length>0));
  });
  $('stockContent').addEventListener('click',async e=>{try{
   if(busy)return;
@@ -324,8 +343,7 @@
   }
   const plan=e.target.closest('[data-material-plan]');
   if(plan){
-   $('productEditor').innerHTML=materialPlanForm(data.planning.products.find(p=>p.id===plan.dataset.materialPlan));
-   $('productEditor').scrollIntoView({block:'nearest'});
+   openProductEditor(plan, materialPlanForm(data.planning.products.find(p=>p.id===plan.dataset.materialPlan)));
    return;
   }
   const history=e.target.closest('[data-history-view]');if(history){const h=data.history.find(x=>x.id===history.dataset.historyView);if(!h)return;document.querySelectorAll('[data-history-view]').forEach(b=>b.setAttribute('aria-expanded',String(b===history)));const details=$('historyDetails');details.hidden=false;details.innerHTML=`<div class="history-detail-heading"><h3>${esc(h.vehicle)} · ${esc(new Date(h.created_at).toLocaleString('pt-PT'))}</h3><button type="button" class="btn btn-secondary" data-history-close>Fechar detalhes</button></div>${table(['Material','Marca','Quantidade'],h.lines.map(l=>`<tr><td>${esc(l.name)}</td><td>${esc(l.brand)}</td><td>${l.quantity}</td></tr>`))}`;details.scrollIntoView({block:'nearest'});return;}
@@ -339,7 +357,7 @@
    $('stockCorrectionEditor').innerHTML=`<h3>Corrigir stock · ${esc(p.name)}</h3><p>${location==='central'?'Armazém de Saúde':'Posto Médico'} · ${esc(p.brand)} · Lote ${esc(b.lot)} · Validade ${esc(b.expiry)} · Quantidade atual: ${b[location]}</p><form id="stockAdjustmentForm"><input type="hidden" name="p_batch" value="${esc(b.id)}"><input type="hidden" name="p_location" value="${esc(location)}"><input type="hidden" name="p_expected" value="${b[location]}">${quantity('p_quantity',true,true)}<label>Motivo da correção<input name="p_reason" required minlength="3" maxlength="300" placeholder="Ex.: Quantidade incorreta na entrada"></label><button class="btn btn-primary">Guardar correção</button></form>`;
    $('stockCorrectionEditor').scrollIntoView({block:'nearest'});return;
   }
-  const edit=e.target.closest('[data-edit-product]');if(edit&&can('images')){const p=product(edit.dataset.editProduct);$('productEditor').innerHTML=`<h3>Editar ${esc(p.name)}</h3><form id="productEditForm"><input type="hidden" name="id" value="${esc(p.id)}"><label>Nome<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>Marca (opcional)<input name="brand" value="${esc(p.brand)}" maxlength="120"></label><label>Mini imagem (PNG, JPG ou WebP, até 3 MB)<input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label><label class="inline-check"><input type="checkbox" name="remove">Remover imagem</label><button class="btn btn-primary">Guardar alterações</button></form>`;$('productEditor').scrollIntoView({block:'nearest'});}
+  const edit=e.target.closest('[data-edit-product]');if(edit&&can('images')){const p=product(edit.dataset.editProduct);openProductEditor(edit,`<h3>Editar ${esc(p.name)}</h3><form id="productEditForm"><input type="hidden" name="id" value="${esc(p.id)}"><label>Nome<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>Marca (opcional)<input name="brand" value="${esc(p.brand)}" maxlength="120"></label><label>Mini imagem (PNG, JPG ou WebP, até 3 MB)<input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label><label class="inline-check"><input type="checkbox" name="remove">Remover imagem</label><button class="btn btn-primary">Guardar alterações</button></form>`);}
  }catch(err){$('stockStatus').textContent=err.message;}});
  $('stockContent').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const f=e.target;try{
   if(f.id==='supplierForm'){

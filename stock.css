@@ -1,5 +1,5 @@
 #stockDialog{width:min(1120px,calc(100vw - 40px));max-width:calc(100vw - 40px);max-height:calc(100dvh - 40px);padding:28px;overflow:auto;scrollbar-gutter:stable;border-radius:16px}
-#stockDialog>h2{margin:0 100px 6px 0;font-size:23px;letter-spacing:-.5px}#closeStock{float:right;background:#23382a;color:#e9eedc;border-color:#495f44}
+#stockDialog>h2{margin:0 100px 6px 0;font-size:23px;letter-spacing:-.5px}#closeStock{float:right}
 #stockStatus{color:var(--muted);padding-bottom:18px;border-bottom:1px solid var(--line);margin:8px 0 20px}
 #stockContent{clear:both;min-width:0}#stockContent h3{font-size:15px;margin:28px 0 14px;color:#e6e8d6}#stockContent p{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 #stockContent form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end;gap:14px;padding:18px;background:#101a14;border:1px solid var(--line);border-radius:10px;margin:0 0 22px}
