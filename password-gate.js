@@ -14,6 +14,7 @@
   document.getElementById('firstPasswordSignOut').addEventListener('click',async()=>{if(saving)return;dialog().close();await client.auth.signOut();await onSession(null);});
   document.getElementById('firstPasswordForm').addEventListener('submit',async e=>{
    e.preventDefault();if(saving)return;const f=e.target,message=document.getElementById('firstPasswordMessage');
+   if(f.elements.password.value==='12345'){message.textContent='Escolhe uma palavra-passe diferente da inicial.';return;}
    if(f.elements.password.value!==f.elements.confirmation.value){message.textContent='As palavras-passe não coincidem.';return;}
    saving=true;f.querySelectorAll('button').forEach(b=>b.disabled=true);message.textContent='A guardar…';
    try{await accountService({action:'change-password',password:f.elements.password.value});f.reset();message.textContent='';if(await window.GestockPasswordGate.check())await onSession(session);}

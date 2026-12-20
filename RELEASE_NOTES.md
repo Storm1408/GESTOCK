@@ -1,3 +1,11 @@
+# Gestock 1.4.7
+
+- Pesquisa por nome, marca e número interno na Gestão de Material e nos dois inventários.
+- Novo ícone de Gestão de Material e Administração imediatamente antes do Gestor de permissões.
+- Criação de contas com número mecanográfico de 7 ou 8 algarismos e troca obrigatória da palavra-passe inicial. Pesquisa de utilizadores por username ou número mecanográfico e eliminação com preservação do histórico.
+- Reutilização do nome e da marca de materiais eliminados.
+- Eliminação seletiva na Reciclagem com confirmação.
+
 # Gestock 1.4.6
 
 - Campos e botão alinhados no formulário de fornecedores, com a nota por baixo do telefone.

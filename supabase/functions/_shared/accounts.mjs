@@ -1,4 +1,6 @@
 // Server only. No secrets, passwords, JWTs or request bodies are logged.
+const initialPassword='12345';
+const employeeNumberPattern=/^[0-9]{7,8}$/;
 const usernamePattern=/^[A-Za-z0-9_$][A-Za-z0-9._$-]{2,39}$/;
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
 export function createAccountHandler(env){
@@ -40,7 +42,7 @@ export function createAccountHandler(env){
     const account=lookup.data?.[0];
     // Mesmo pedido ao Auth para usernames inexistentes, sem revelar o email associado.
     const auth=await api('/auth/v1/token?grant_type=password',{email:account?.email||'invalid-login@spawnvault.invalid',password},{key:env.publicKey,token:env.publicKey});
-    if(!account||!auth.ok||!auth.data?.access_token||!auth.data?.refresh_token)return respond(401,{error:'Username ou palavra-passe incorretos.'});
+    if(!account?.email||!auth.ok||!auth.data?.access_token||!auth.data?.refresh_token)return respond(401,{error:'Username ou palavra-passe incorretos.'});
     return respond(200,{session:{access_token:auth.data.access_token,refresh_token:auth.data.refresh_token}});
    }
    if(body.action==='change-password'){
@@ -48,6 +50,7 @@ export function createAccountHandler(env){
     if(!token)return respond(401,{error:'Sessão inválida.'});
     const caller=await api('/auth/v1/user',undefined,{method:'GET',key:env.publicKey,token});
     if(!caller.ok||!caller.data?.id)return respond(401,{error:'Sessão inválida.'});
+    if(body.password===initialPassword)return respond(400,{error:'Escolhe uma palavra-passe diferente da inicial.'});
     if(typeof body.password!=='string'||body.password.length<6||body.password.length>128)return respond(400,{error:'A palavra-passe deve ter entre 6 e 128 caracteres.'});
     const changed=await api('/auth/v1/user',{password:body.password},{method:'PUT',key:env.publicKey,token});
     if(!changed.ok)return respond(400,{error:changed.data?.code==='same_password'?'Escolhe uma palavra-passe diferente da inicial.':'Não foi possível alterar a palavra-passe. Usa pelo menos 6 caracteres e verifica a política do projeto.'});
@@ -64,29 +67,30 @@ export function createAccountHandler(env){
     if(!allowed.ok)return respond(503,{error:'Não foi possível verificar as permissões.'});
     if(allowed.data!==true)return respond(403,{error:'Apenas administradores ativos podem criar utilizadores.'});
     const username=typeof body.username==='string'?body.username.trim():'';
-    const email=typeof body.email==='string'?body.email.trim():'';
-    const password=body.password,role=body.role||'user';
+    const employeeNumber=typeof body.employeeNumber==='string'?body.employeeNumber.trim():'';
+    const role=body.role||'user';
     if(!usernamePattern.test(username))return respond(400,{error:'Username inválido: usa 3 a 40 letras, números, ponto, _, $ ou -.'});
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return respond(400,{error:'Indica um email válido.'});
-    if(typeof password!=='string'||password.length<6||password.length>128)return respond(400,{error:'A palavra-passe deve ter entre 6 e 128 caracteres.'});
+    if(!employeeNumberPattern.test(employeeNumber))return respond(400,{error:'Indica um número mecanográfico com 7 ou 8 algarismos.'});
+    const email='m-'+employeeNumber+'@accounts.gestock.invalid';
     const groups=new Map([['user','user'],['moderator','moderator'],['admin','admin'],
       ['section_lead','admin'],['section_coordinator','admin'],['warehouse_lead','moderator'],['pm_lead','moderator']]);
     if(!groups.has(role))return respond(400,{error:'Cargo inválido.'});
     const existing=await api('/rest/v1/rpc/spawnvault_resolve_login',{login_username:username});
     if(!existing.ok)return respond(503,{error:'Aplica primeiro a migração v2.4.1 no Supabase.'});
     if(existing.data?.length)return respond(409,{error:'Já existe um utilizador com esse username.'});
+    const passwordHash=await env.hashInitialPassword(initialPassword);
     const reservedId=env.crypto.randomUUID();
     const reserved=await api('/rest/v1/rpc/gestock_reserve_account',{p_id:reservedId,p_creator:caller.data.id,p_username:username,p_role:role});
     if(!reserved.ok)return respond(400,{error:'Não foi possível reservar a conta. Verifica se o username já existe e se tens permissão para atribuir esse cargo.'});
-    const created=await api('/auth/v1/admin/users',{id:reservedId,email,password,email_confirm:true,user_metadata:{username},app_metadata:{spawnvault_created_by:caller.data.id,spawnvault_username:username,spawnvault_role:groups.get(role)}});
+    const created=await api('/auth/v1/admin/users',{id:reservedId,email,password_hash:passwordHash,email_confirm:true,user_metadata:{username},app_metadata:{gestock_employee_number:employeeNumber,spawnvault_created_by:caller.data.id,spawnvault_username:username,spawnvault_role:groups.get(role)}});
     if(!created.ok){
      await api('/rest/v1/rpc/gestock_cancel_reservation',{p_id:reservedId});
-     if(created.data?.code==='weak_password')return respond(400,{error:'A palavra-passe não cumpre a política do Supabase. Usa pelo menos 6 caracteres.'});
-     if(['email_exists','user_already_exists'].includes(created.data?.code))return respond(409,{error:'Já existe uma conta com esse email.'});
+     if(created.data?.code==='weak_password')return respond(400,{error:'Não foi possível definir a palavra-passe inicial.'});
+     if(['email_exists','user_already_exists'].includes(created.data?.code))return respond(409,{error:'Já existe uma conta com esse número mecanográfico.'});
      // O trigger faz rollback da conta se houver uma colisão simultânea ou se o administrador perder acesso.
      const conflict=await api('/rest/v1/rpc/spawnvault_resolve_login',{login_username:username});
      if(conflict.ok&&conflict.data?.length)return respond(409,{error:'Já existe um utilizador com esse username.'});
-     return respond(400,{error:'Não foi possível criar a conta. Verifica as permissões, o email e a política de palavras-passe do Supabase.'});
+     return respond(400,{error:'Não foi possível criar a conta. Verifica o número mecanográfico e as permissões.'});
     }
     if(!created.data?.id)return respond(502,{error:'Não foi possível confirmar a criação da conta. Atualiza a lista antes de tentar novamente.'});
     return respond(201,{user:{id:created.data.id,username,role}});

@@ -46,3 +46,6 @@
 /* Keep the telephone hint below the aligned controls. */
 #stockContent #supplierForm { align-items: start; }
 #stockContent #supplierForm > .btn { margin-top: calc(1.5em + 7px); }
+
+#stockContent .material-management-filter { display: block; max-width: 460px; margin: 0 0 16px; }
+#materialListResults [data-material-search][hidden] { display: none; }

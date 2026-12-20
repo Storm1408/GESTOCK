@@ -142,7 +142,41 @@ await as('dev',"select gestock_product_edit($1,'Sem marca editado',null)",[noBra
 assert.equal((await db.query('select brand from gestock_products where id=$1',[noBrand])).rows[0].brand,'');
 console.log('Material creation and rollback passed.');
 await require('./tests-internal-code.cjs')({db,as,plan,product});
+await db.exec(fs.readFileSync('supabase/migrations/20261220165134_gestock_inventory_search_codes.sql','utf8'));
+const staffProduct=(await as('dev','select gestock_snapshot() data'))[0].data.products.find(row=>row.id===noBrand);
+assert.equal(staffProduct.restock_order,(await db.query('select restock_order from gestock_products where id=$1',[noBrand])).rows[0].restock_order);
+const userProduct=(await as('user','select gestock_snapshot() data'))[0].data.products.find(row=>row.id===noBrand);
+assert.equal(userProduct.restock_order,null);
+
 await require('./tests-job-titles.cjs')({db,as,deny,ids});
 await require('./tests-activity.cjs')({db,as,deny,product,ids});
+
+await db.exec('alter table public.spawnvault_user_access add column reason text, add column updated_by uuid, add column updated_at timestamptz');
+await db.exec(fs.readFileSync('supabase/migrations/20261220170038_gestock_account_archive.sql','utf8'));
+await db.query("update auth.users set raw_app_meta_data=jsonb_build_object('gestock_employee_number','0012345') where id=$1",[ids.user]);
+assert.equal((await as('dev','select * from spawnvault_list_accounts()')).find(row=>row.user_id===ids.user).email,'0012345');
+await deny('user','select gestock_delete_account($1)',[ids.mod]);
+await deny('dev','select gestock_delete_account($1)',[ids.dev]);
+await as('dev','select gestock_delete_account($1)',[ids.user]);
+assert(!(await as('dev','select * from spawnvault_list_accounts()')).some(row=>row.user_id===ids.user));
+await deny('user','select gestock_snapshot()');
+assert.equal((await db.query('select count(*)::int as n from auth.users where id=$1',[ids.user])).rows[0].n,1);
+
+await db.exec('alter table public.items add column deleted_at timestamptz');
+await db.exec(fs.readFileSync('supabase/migrations/20261220173659_gestock_purge_recycle.sql','utf8'));
+const purgeMaterial=await product('Eliminar da reciclagem');
+await as('dev','select gestock_archive_material($1)',[purgeMaterial]);
+const purgeEntry=(await as('dev','select gestock_bin() data'))[0].data.find(x=>x.kind==='material'&&x.name.includes('Eliminar da reciclagem'));
+const deletedItem=(await db.query('insert into public.items(deleted_at) values(now()) returning id')).rows[0].id;
+const activeItem=(await db.query('insert into public.items default values returning id')).rows[0].id;
+const purge='select gestock_purge_recycle($1,$2) n';
+await deny('mod',purge,[[purgeEntry.id],[deletedItem]]);
+await deny('dev',purge,[[purgeEntry.id],[activeItem]]);
+assert((await as('dev','select gestock_bin() data'))[0].data.some(x=>x.id===purgeEntry.id));
+assert.equal((await as('dev',purge,[[purgeEntry.id],[deletedItem]]))[0].n,2);
+assert(!(await as('dev','select gestock_bin() data'))[0].data.some(x=>x.id===purgeEntry.id));
+await deny('dev','select gestock_restore($1)',[purgeEntry.id]);
+assert.equal((await db.query('select archived from gestock_products where id=$1',[purgeMaterial])).rows[0].archived,true);
+assert.equal((await db.query('select id from public.items where id=$1',[deletedItem])).rows.length,0);
 console.log('Gestock 1.4.1 SQL passed: suppliers, scoped access, alert thresholds, ordered atomic restock and safe retries.');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

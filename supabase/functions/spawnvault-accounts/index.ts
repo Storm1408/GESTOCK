@@ -1,3 +1,4 @@
+import { hash } from 'npm:bcryptjs@3.0.3';
 import { createAccountHandler } from '../_shared/accounts.mjs';
 
 Deno.serve(createAccountHandler({
@@ -6,4 +7,5 @@ Deno.serve(createAccountHandler({
  publicKey: Deno.env.get('SUPABASE_ANON_KEY'),
  fetch: globalThis.fetch,
  crypto: globalThis.crypto,
+ hashInitialPassword: (password: string) => hash(password, 10),
 }));

@@ -13,6 +13,18 @@
  function quantity(name='p_quantity',zero=false,unlimited=false){return `<label class="quantity-field">Quantidade<input name="${name}" class="quantity-input" type="text" inputmode="numeric" pattern="[0-9]+" ${unlimited?'data-unlimited="true"':'maxlength="3"'} required ${zero?'data-zero="true"':''} autocomplete="off" aria-label="Quantidade${unlimited?'':', máximo 3 dígitos'}"></label>`;}
  function picker(){return `<div class="material-picker"><label>Nome do material<input type="search" data-product-search autocomplete="off" placeholder="Escreve para pesquisar…" required aria-autocomplete="list" aria-expanded="false"></label><input type="hidden" name="p_product"><div class="material-suggestions" role="listbox" aria-label="Materiais sugeridos" hidden></div><p class="selection-hint">Seleciona um dos materiais sugeridos.</p></div>`;}
  function table(headers,rows){return `<div class="stock-scroll"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${headers.length}">Sem registos.</td></tr>`}</tbody></table></div>`;}
+ function materialSearchBar(){
+   const search = $('materialListSearch')?.value ?? '';
+   return `
+    <label class="material-management-filter">Pesquisar materiais
+      <input type="search" id="materialListSearch" value="${esc(search)}"
+        placeholder="Nome, marca ou número interno" aria-controls="materialListResults">
+    </label>
+    <p id="materialListNoResults" role="status" hidden>Nenhum material encontrado.</p>`;
+ }
+ function materialSearchText(p, code = p?.restock_order){
+  return esc([p?.name,p?.brand,code].filter(value=>value!=null).join(' '));
+ }
  function render(){
   const s=data;$('stockStatus').textContent=roleName(s.role,sessionTitle);
   let body='';
@@ -45,14 +57,15 @@
    else body+='<p>Sem permissão para adicionar materiais.</p>';
   }else if(page==='manage'){
    const codes=new Map(s.planning?.products.map(p=>[p.id,p.restock_order]));
-   body='<h3>Gestão de Material</h3>';
-   body+=`<div class="stock-product-list">${s.products.map(p=>`<div class="product-management-row">${photo(p)}<div><strong>${codes.has(p.id)?esc(codes.get(p.id))+" · ":""}${esc(p.name)}</strong><small>${esc(p.brand)}</small></div>${can('images')?`<button type="button" class="btn btn-secondary" data-edit-product="${esc(p.id)}">Editar / imagem</button>`:''}${s.planning?`<button type="button" class="btn btn-secondary" data-material-plan="${esc(p.id)}">Configurar</button>`:''}</div>`).join('')||'<p>Ainda não existem materiais.</p>'}</div><div id="productEditor"></div>`;
+   body='<h3>Gestão de Material</h3>'+materialSearchBar();
+   body+=`<div class="stock-product-list" id="materialListResults">${s.products.map(p=>`<div class="product-management-row" data-material-search="${materialSearchText(p,codes.get(p.id))}">${photo(p)}<div><strong>${codes.has(p.id)?esc(codes.get(p.id))+" · ":""}${esc(p.name)}</strong><small>${esc(p.brand)}</small></div>${can('images')?`<button type="button" class="btn btn-secondary" data-edit-product="${esc(p.id)}">Editar / imagem</button>`:''}${s.planning?`<button type="button" class="btn btn-secondary" data-material-plan="${esc(p.id)}">Configurar</button>`:''}</div>`).join('')||'<p>Ainda não existem materiais.</p>'}</div><div id="productEditor"></div>`;
   }else if(page==='permissions'){
    if(s.role==='developer')body=`<h3>Permissões por cargo</h3>${table(['Permissão',roles.admin,roles.moderator,'Utilizador'],Object.entries(names).map(([a,label])=>`<tr><td>${label}</td>${['admin','moderator','user'].map(r=>{if((a==='remove_medical_lot'&&r==='user')||(a==='remove_central_lot'&&r!=='admin'))return '<td><span class="permission-minimum">Requer '+(a==='remove_medical_lot'?'Armazém ou PM':'Secção')+'</span></td>';return `<td><input type="checkbox" data-permission="${a}" data-role="${r}" aria-label="${esc(roles[r]+' - '+label)}" ${s.matrix.some(p=>p.role===r&&p.action===a)?'checked':''}></td>`;}).join('')}</tr>`))}<p>Os dois cargos de cada coluna partilham as mesmas permissões. As alterações aplicam-se de imediato no servidor. O Developer mantém acesso total e exclusivo ao seu cargo.</p>`;
    else body='<p>Apenas o Developer pode gerir as permissões.</p>';
   }
   $('stockDialog').querySelector('h2').textContent='Gestock · '+({history:'Histórico',permissions:'Gestor de permissões',medical:'Levantamento Material Posto Médico',medicalStock:'Posto Médico',suppliers:'Fornecedores',movements:'Movimentos',reports:'Relatórios',warehouse:'Armazém de Saúde',manage:'Gestão de Material',add:'Adicionar material',receive:'Entrada de material',replenish:'Reposição do Posto Médico'}[page]||'Gestão de Material');
   $('stockContent').innerHTML=body;
+  if($('materialListSearch'))filterMaterials($('materialListSearch').value);
   if(page==='movements')setupMovements(s);
   if(page==='medical')for(const input of document.querySelectorAll('#issueForm [data-product-search],#issueForm [name=quantity]'))input.required=false;
  }
@@ -192,9 +205,9 @@
  function inventory(where){
   const groups=new Map();for(const b of data.batches){if(Number(b[where])<=0)continue;if(!groups.has(b.product_id))groups.set(b.product_id,[]);groups.get(b.product_id).push(b);}
   const cards=[...groups].sort(([a],[b])=>(product(a)?.name||'').localeCompare(product(b)?.name||'','pt')).map(([id,batches])=>{const p=product(id),total=batches.reduce((sum,b)=>sum+BigInt(b[where]),0n);batches.sort((a,b)=>a.expiry.localeCompare(b.expiry)||a.lot.localeCompare(b.lot,'pt'));
-   return `<section class="inventory-material" data-inventory-product="${esc(id)}"><header>${photo(p)}<div><h4>${esc(p?.name)}</h4><small>${esc(p?.brand)}</small></div><span class="inventory-total">Total: ${total.toLocaleString('pt-PT')}</span></header>${table(['Lote','Validade','Quantidade','Ações'],batches.map(b=>`<tr data-inventory-batch="${esc(b.id)}"><td>${esc(b.lot)}</td><td>${esc(new Date(b.expiry+'T12:00:00').toLocaleDateString('pt-PT'))}</td><td>${b[where]}</td><td><div class="lot-actions">${['developer','admin'].includes(data.role)&&manager()?`<button type="button" class="btn btn-secondary stock-correction-button" data-correct-batch="${esc(b.id)}" data-correct-location="${where}">Corrigir quantidade</button>`:''}${canRemove(where)?`<button type="button" class="btn lot-remove-button" data-remove-lot="${esc(b.id)}" data-remove-location="${where}" aria-label="Eliminar lote ${esc(b.lot)}" title="Eliminar lote">${svg.trash}<span>Eliminar lote</span></button>`:''}</div></td></tr>`))}</section>`;
+   return `<section class="inventory-material" data-inventory-product="${esc(id)}" data-material-search="${materialSearchText(p)}"><header>${photo(p)}<div><h4>${esc(p?.name)}</h4><small>${esc(p?.brand)}</small></div><span class="inventory-total">Total: ${total.toLocaleString('pt-PT')}</span></header>${table(['Lote','Validade','Quantidade','Ações'],batches.map(b=>`<tr data-inventory-batch="${esc(b.id)}"><td>${esc(b.lot)}</td><td>${esc(new Date(b.expiry+'T12:00:00').toLocaleDateString('pt-PT'))}</td><td>${b[where]}</td><td><div class="lot-actions">${['developer','admin'].includes(data.role)&&manager()?`<button type="button" class="btn btn-secondary stock-correction-button" data-correct-batch="${esc(b.id)}" data-correct-location="${where}">Corrigir quantidade</button>`:''}${canRemove(where)?`<button type="button" class="btn lot-remove-button" data-remove-lot="${esc(b.id)}" data-remove-location="${where}" aria-label="Eliminar lote ${esc(b.lot)}" title="Eliminar lote">${svg.trash}<span>Eliminar lote</span></button>`:''}</div></td></tr>`))}</section>`;
   });
-  return '<h3>'+(where==='medical'?'Posto Médico':'Inventário do Armazém de Saúde')+'</h3>'+(cards.join('')||'<p>Sem lotes com quantidade disponível.</p>')+'<div id="stockCorrectionEditor"></div>';
+  return '<h3>'+(where==='medical'?'Posto Médico':'Inventário do Armazém de Saúde')+'</h3>'+materialSearchBar()+'<div id="materialListResults">'+(cards.join('')||'<p>Sem lotes com quantidade disponível.</p>')+'</div>'+'<div id="stockCorrectionEditor"></div>';
  }
  async function load(){const ticket=++generation,id=session?.user.id;$('stockStatus').textContent='A carregar…';try{
   if(page==='history'){const history=await rpc('history');if(ticket!==generation||session?.user.id!==id)return;data={role,history,permissions:[],products:[],batches:[]};actor=id;render();return;}
@@ -254,7 +267,20 @@
  $('stockContent').addEventListener('invalid',e=>{
   if(e.target.name==='p_phone')e.target.setCustomValidity(phoneError);
  },true);
+ function filterMaterials(value) {
+  const normalize = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt');
+  const terms = normalize(value).trim().split(/\s+/).filter(Boolean);
+  const rows = $('materialListResults').querySelectorAll('[data-material-search]');
+  let matches = 0;
+  for (const row of rows) {
+   const text = normalize(row.dataset.materialSearch);
+   row.hidden = !terms.every(term => text.includes(term));
+   if (!row.hidden) matches++;
+  }
+  $('materialListNoResults').hidden = !terms.length || !rows.length || matches > 0;
+ }
  $('stockContent').addEventListener('input',e=>{
+  if(e.target.id==='materialListSearch'){filterMaterials(e.target.value);return;}
   if(e.target.name==='p_phone')e.target.setCustomValidity('');
   const input=e.target;if(input.classList.contains('quantity-input'))input.value=input.value.replace(/\D/g,'').slice(0,input.dataset.unlimited?16:3);
   if(input.name==='counted'){

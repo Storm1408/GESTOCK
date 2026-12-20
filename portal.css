@@ -317,3 +317,11 @@ form[data-operation="product"] .form-hint { grid-column:1/-1; color:var(--muted)
   opacity: 0;
   cursor: pointer;
 }
+
+#userManagerList [data-account-search][hidden] { display: none; }
+#trashPanel .recycle-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-left: auto; }
+#trashPanel .recycle-actions label { margin: 0; white-space: nowrap; }
+#trashPanel .recycle-actions input, #trashPanel [data-recycle-select] { accent-color: #b91535; width: 18px; height: 18px; flex: none; vertical-align: middle; }
+#trashPanel .recycle-delete { background: #b91535; border-color: #b91535; color: white; }
+#trashPanel .recycle-delete:hover:not(:disabled) { background: #9c102c; }
+#trashPanel .recycle-row > div { flex: 1; }

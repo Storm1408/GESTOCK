@@ -106,7 +106,7 @@ async function renameGroup(id,name){if(!isAdmin())throw Error('Sem permissão.')
 async function removeGroup(id){if(!isAdmin())return;if(items.some(x=>groupMatches(x,id))||children(id).length)return notify('Grupo com itens ou subgrupos associados.');if(!confirm('Eliminar este grupo?'))return;try{const {error}=await client.from('groups').delete().eq('id',id);if(error)throw error;await loadOnline();renderGroupManager();notify('Grupo eliminado.','success')}catch(e){notify(`Erro: ${e.message}`)}}
 function showLogin(){$('appShell').hidden=true;if(!$('authDialog').open)$('authDialog').showModal();}
 function updateConnection(){const online=Boolean(client&&session);$('connectionDot').classList.toggle('online',online);$('connectionText').textContent=online?'Ligado à nuvem':(onlineConfigured()?'Sessão não iniciada':'Modo local');$('userText').textContent=session?.user?.email?`${(sessionUsername||session.user.email).toUpperCase()} · ${roleName(role,sessionTitle)}`:(onlineConfigured()?'Clica para iniciar sessão':'Dados neste computador');$('syncPill').textContent=online?'Sincronizado':(onlineConfigured()?'Sem sessão':'Local');$('syncPill').classList.toggle('online-pill',online);}
-async function onSession(s){if(s?.user.id!==session?.user.id)view='dashboard';session=s;effectivePermissions=new Set();role='user';sessionTitle='';sessionUsername='';items=[];groups=[];favorites=new Set();requests=[];requestsReady=false;showRequestArchive=false;trash=[];imageUrls=new Map();if(realtimeChannel&&client){await client.removeChannel(realtimeChannel);realtimeChannel=null;}if(session){try{if(!await window.GestockPasswordGate.check()){window.dispatchEvent(new Event('gestock:session'));return;}await loadOnline();subscribeRealtime();$('appShell').hidden=false;if($('authDialog').open)$('authDialog').close();}catch(e){$('appShell').hidden=true;showLogin();$('authMessage').textContent=e.code==='SPAWNVAULT_BLOCKED'?e.message:`Erro de sincronização: ${e.message}`;}}else{render();showLogin()}updateConnection();window.dispatchEvent(new Event('gestock:session'));}
+async function onSession(s){if(s?.user.id!==session?.user.id){view='dashboard';recycleSelecting=false;recycleSelection.clear();}session=s;effectivePermissions=new Set();role='user';sessionTitle='';sessionUsername='';items=[];groups=[];favorites=new Set();requests=[];requestsReady=false;showRequestArchive=false;trash=[];imageUrls=new Map();if(realtimeChannel&&client){await client.removeChannel(realtimeChannel);realtimeChannel=null;}if(session){try{if(!await window.GestockPasswordGate.check()){window.dispatchEvent(new Event('gestock:session'));return;}await loadOnline();subscribeRealtime();$('appShell').hidden=false;if($('authDialog').open)$('authDialog').close();}catch(e){$('appShell').hidden=true;showLogin();$('authMessage').textContent=e.code==='SPAWNVAULT_BLOCKED'?e.message:`Erro de sincronização: ${e.message}`;}}else{render();showLogin()}updateConnection();window.dispatchEvent(new Event('gestock:session'));}
 async function setupSupabase(){if(!onlineConfigured()){showLogin();$('authMessage').textContent='Configura o URL e a chave pública do Supabase no renderer.js.';return;}if(!window.supabase){notify('Não foi possível carregar o Supabase. Verifica a internet.');showLogin();updateConnection();return;}client=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{storage:sessionStore,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});const {data,error}=await client.auth.getSession();if(error)throw error;client.auth.onAuthStateChange((_event,s)=>{if(s?.access_token===session?.access_token)return;setTimeout(()=>onSession(s),0)});await onSession(data.session);}
 async function loadFavorites(){favorites=new Set();if(!session)return;const {data,error}=await client.from('item_favorites').select('item_id').eq('user_id',session.user.id);if(error)throw error;favorites=new Set((data||[]).map(x=>x.item_id));}
 async function toggleFavorite(id){if(!session)return;const had=favorites.has(id);const {error}=had?await client.from('item_favorites').delete().eq('user_id',session.user.id).eq('item_id',id):await client.from('item_favorites').insert({user_id:session.user.id,item_id:id});if(error)return notify(`Erro: ${error.message}`);had?favorites.delete(id):favorites.add(id);render();}
@@ -131,6 +131,9 @@ async function loadTrash(){
  trashIncomplete=Boolean(bin.error||legacy.error);
 }
 let trashIncomplete=false;
+let recycleSelecting=false,recycleDeleting=false;
+const recycleSelection=new Set();
+const recycleKey=entry=>entry.kind+':'+entry.id;
 function renderRequests(){
  $('requestMigrationHint').hidden=requestsReady;
  $('requestArchiveBtn').disabled=!requestsReady;
@@ -151,11 +154,13 @@ function renderTrash(){
  const kinds={material:'Material',lot:'Lote',vehicle:'Veículo',supplier:'Fornecedor',order:'Encomenda',catalog:'Catálogo'};
  const list=$('trashList');
  if(!isAdmin()){list.replaceChildren();return;}
+ for(const key of recycleSelection)if(!trash.some(entry=>recycleKey(entry)===key))recycleSelection.delete(key);
  list.innerHTML=(trashIncomplete?'<p role="alert">Não foi possível consultar todos os registos. Volta a abrir a Reciclagem.</p>':'')+
- trash.map(x=>`<article class="recycle-row"><div><small>${kinds[x.kind]} · ${x.deleted_at?escapeHtml(new Date(x.deleted_at).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'})):'Data desconhecida'} · ${escapeHtml(x.actor||'Utilizador desconhecido')}</small>
+ trash.map(x=>`<article class="recycle-row">${recycleSelecting?`<input type="checkbox" data-recycle-select="${escapeHtml(recycleKey(x))}" aria-label="Selecionar ${escapeHtml(x.name)}" ${recycleSelection.has(recycleKey(x))?'checked':''} ${recycleDeleting?'disabled':''}>`:''}<div><small>${kinds[x.kind]} · ${x.deleted_at?escapeHtml(new Date(x.deleted_at).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'})):'Data desconhecida'} · ${escapeHtml(x.actor||'Utilizador desconhecido')}</small>
  <strong>${escapeHtml(x.name)}</strong>${x.reason||x.spawn_name?`<span>${escapeHtml(x.reason||x.spawn_name)}</span>`:''}</div>
- ${x.changed?'<span>Saldo alterado. Confirma o stock físico.</span>':`<button class="btn" data-restore="${escapeHtml(x.id)}">Restaurar</button>`}</article>`).join('')+
+ ${recycleSelecting?'':x.changed?'<span>Saldo alterado. Confirma o stock físico.</span>':`<button class="btn" data-restore="${escapeHtml(x.id)}">Restaurar</button>`}</article>`).join('')+
  (!trash.length&&!trashIncomplete?'<p class="panel-padding">Reciclagem vazia.</p>':'');
+ updateRecycleControls();
 }
 async function reloadFeatures(){await Promise.all([loadFavorites(),loadRequests(),isAdmin()?loadTrash():Promise.resolve()]);render();}
 function subscribeRealtime(){if(!client||!session)return;realtimeChannel=client.channel('spawnvault-v22').on('postgres_changes',{event:'*',schema:'public',table:'items'},scheduleRefresh).on('postgres_changes',{event:'*',schema:'public',table:'groups'},scheduleRefresh).on('postgres_changes',{event:'*',schema:'public',table:'item_requests'},scheduleRefresh).subscribe();}
@@ -200,7 +205,8 @@ async function loadAdminPanel(){
    client.rpc('gestock_job_titles')
  ]);
  if(ue)throw ue;if(te)throw te;
- $('userManagerList').innerHTML=(users||[]).map(u=>`<div class="group-manager-row"><span class="group-name"><strong>${escapeHtml((u.username||'Username por configurar').toUpperCase())}</strong><small>${escapeHtml(u.email||u.user_id)} · ${escapeHtml(roleName(u.role,titles?.[u.user_id]))}</small></span><div class="account-controls"><input aria-label="Username de ${escapeHtml(u.email||u.user_id)}" data-username-input="${escapeHtml(u.user_id)}" value="${escapeHtml((u.username||'').toUpperCase())}" minlength="3" maxlength="40" autocomplete="off"><button type="button" class="btn btn-secondary" data-save-username="${escapeHtml(u.user_id)}">Guardar username</button><select aria-label="Cargo de ${escapeHtml(u.username||u.email||u.user_id)}" data-user-role="${escapeHtml(u.user_id)}">${u.role==='developer'?'<option value="developer" selected>Developer</option>':''}${jobOptions(jobKey(u.role,titles?.[u.user_id]))}</select></div></div>`).join('')||'<p>Sem utilizadores.</p>';
+ $('userManagerList').innerHTML=(users||[]).map(u=>`<div class="group-manager-row" data-account-search="${escapeHtml([u.username, /^\d+$/.test(u.email??'') ? u.email : ''].join(' '))}"><span class="group-name"><strong>${escapeHtml((u.username||'Username por configurar').toUpperCase())}</strong><small>${escapeHtml(u.email||u.user_id)} · ${escapeHtml(roleName(u.role,titles?.[u.user_id]))}</small></span><div class="account-controls"><input aria-label="Username de ${escapeHtml(u.email||u.user_id)}" data-username-input="${escapeHtml(u.user_id)}" value="${escapeHtml((u.username||'').toUpperCase())}" minlength="3" maxlength="40" autocomplete="off"><button type="button" class="btn btn-secondary" data-save-username="${escapeHtml(u.user_id)}">Guardar username</button><select aria-label="Cargo de ${escapeHtml(u.username||u.email||u.user_id)}" data-user-role="${escapeHtml(u.user_id)}">${u.role==='developer'?'<option value="developer" selected>Developer</option>':''}${jobOptions(jobKey(u.role,titles?.[u.user_id]))}</select>${u.role!=='developer'&&u.user_id!==session?.user.id&&(u.role!=='admin'||isDeveloper())?`<button type="button" class="btn btn-secondary" data-delete-account="${escapeHtml(u.user_id)}" data-account-name="${escapeHtml(u.username)}">Eliminar utilizador</button>`:''}</div></div>`).join('')||'<p>Sem utilizadores.</p>';
+ filterAdminUsers();
 
 }
 $('manageUsersBtn').addEventListener('click',async()=>{if(!canPermission('users')&&!canPermission('vehicles'))return;renderGroupManager();$('adminDialog').showModal();try{await loadAdminPanel()}catch(e){notify(`Erro no painel: ${e.message}`)}});
@@ -211,7 +217,7 @@ $('userManagerList').addEventListener('change',async e=>{const el=e.target.close
 $('navDashboard').addEventListener('click',()=>{view='dashboard';render()});
 $('navFavorites').addEventListener('click',()=>{view='favorites';render()});
 $('navRequests').addEventListener('click',()=>{view='requests';render()});
-$('navTrash').addEventListener('click',async()=>{if(!isAdmin())return;await loadTrash();view='trash';render()});
+$('navTrash').addEventListener('click',async()=>{if(!isAdmin()||recycleDeleting)return;recycleSelecting=false;recycleSelection.clear();await loadTrash();view='trash';render()});
 $('viewToggle').addEventListener('click',()=>{cardMode=!cardMode;render()});
 $('newRequestBtn').addEventListener('click',()=>{$('requestForm').reset();$('requestDialog').showModal()});
 $('closeRequest').addEventListener('click',()=>$('requestDialog').close());
@@ -255,6 +261,58 @@ $('imageViewerDialog').addEventListener('close',()=>$('imageViewerImage').remove
 $('imageViewerImage').addEventListener('error',()=>notify('Não foi possível carregar a imagem. Tenta novamente.'));
 
 let pendingRequestId=null;
+function updateRecycleControls(){
+ const all=$('recycleSelectAll'),count=recycleSelection.size;
+ $('recycleSelectAllLabel').hidden=!recycleSelecting;
+ $('recycleCancel').hidden=!recycleSelecting;
+ $('recycleCancel').disabled=recycleDeleting;
+ all.checked=trash.length>0&&count===trash.length;
+ all.indeterminate=count>0&&count<trash.length;
+ all.disabled=recycleDeleting||!trash.length;
+ $('recycleDelete').textContent=recycleSelecting?'Eliminar'+(count?' ('+count+')':''):'Apagar Reciclagem';
+ $('recycleDelete').disabled=recycleDeleting||trashIncomplete||!trash.length||(recycleSelecting&&!count);
+}
+$('trashList').addEventListener('change',event=>{
+ const checkbox=event.target.closest('[data-recycle-select]');
+ if(!checkbox||!recycleSelecting||recycleDeleting)return;
+ if(checkbox.checked)recycleSelection.add(checkbox.dataset.recycleSelect);
+ else recycleSelection.delete(checkbox.dataset.recycleSelect);
+ updateRecycleControls();
+});
+$('recycleSelectAll').addEventListener('change',event=>{
+ recycleSelection.clear();
+ if(event.target.checked)for(const entry of trash)recycleSelection.add(recycleKey(entry));
+ renderTrash();
+ $('recycleSelectAll').focus();
+});
+$('recycleCancel').addEventListener('click',()=>{
+ recycleSelecting=false;
+ recycleSelection.clear();
+ renderTrash();
+ $('recycleDelete').focus();
+});
+$('recycleDelete').addEventListener('click',async ()=>{
+ if(!isAdmin()||recycleDeleting||trashIncomplete||!trash.length)return;
+ if(!recycleSelecting){recycleSelecting=true;renderTrash();$('recycleSelectAll').focus();return;}
+ const selected=trash.filter(entry=>recycleSelection.has(recycleKey(entry)));
+ if(!selected.length||!confirm('Eliminar definitivamente '+selected.length+(selected.length===1?' registo':' registos')+' da Reciclagem? Esta ação não pode ser desfeita.'))return;
+ const account=session?.user.id;
+ recycleDeleting=true;
+ renderTrash();
+ try {
+  const {error}=await client.rpc('gestock_purge_recycle',{
+   p_stock_ids:selected.filter(entry=>entry.kind!=='catalog').map(entry=>entry.id),
+   p_catalog_ids:selected.filter(entry=>entry.kind==='catalog').map(entry=>entry.id)
+  });
+  if(session?.user.id!==account)return;
+  if(error)throw error;
+  recycleSelecting=false;
+  recycleSelection.clear();
+  await loadTrash();
+  if(session?.user.id===account)notify('Registos eliminados da Reciclagem.','success');
+ }catch(error){if(session?.user.id===account)notify(error.message);}
+ finally{recycleDeleting=false;renderTrash();}
+});
 $('trashList').addEventListener('click',async e=>{
  const button=e.target.closest('[data-restore]');
  if(!button||!isAdmin())return;
@@ -278,12 +336,11 @@ $('checkUpdatesBtn').addEventListener('click',async()=>{const result=await windo
 $('newUserBtn').addEventListener('click',()=>{if(!canPermission('users'))return;$('createUserForm').reset();$('createUserRole').disabled=!isDeveloper();$('createUserMessage').textContent='';$('createUserDialog').showModal()});
 $('closeCreateUser').addEventListener('click',()=>{if(!savingAccount)$('createUserDialog').close()});
 $('createUserDialog').addEventListener('cancel',e=>{if(savingAccount)e.preventDefault()});
-$('createUserDialog').addEventListener('close',()=>{$('createUserPassword').value=''});
 $('createUserForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!canPermission('users')||savingAccount)return;
  const username=$('createUserUsername').value.trim();if(!usernamePattern.test(username))return notify('Username inválido: usa 3 a 40 letras, números, ponto, _, $ ou -.');
  savingAccount=true;$('createUserSubmit').disabled=true;$('createUserMessage').textContent='A criar utilizador…';
- try{const data=await accountService({action:'create',username,email:$('createUserEmail').value.trim(),password:$('createUserPassword').value,role:$('createUserRole').value});
+ try{const data=await accountService({action:'create',username,employeeNumber:$('createUserEmployeeNumber').value.trim(),role:$('createUserRole').value});
   if(!data.user?.id)throw Error('Não foi possível confirmar a criação da conta. Atualiza a lista antes de tentar novamente.');
   $('createUserDialog').close();notify('Utilizador '+data.user.username.toUpperCase()+' criado.','success');
   try{await loadAdminPanel()}catch{notify('Utilizador criado. Atualiza a lista para o visualizar.','info')}
@@ -297,4 +354,32 @@ $('userManagerList').addEventListener('click',async e=>{
  b.disabled=true;try{const {error}=await client.rpc('spawnvault_set_username',{target_user:target,new_username:username});if(error)throw error;
   if(target===session.user.id){sessionUsername=username;updateConnection()}await loadAdminPanel();notify('Username atualizado.','success');
  }catch(error){notify(error.code==='23505'?'Já existe um utilizador com esse username.':error.message)}finally{b.disabled=false}
+});
+
+function filterAdminUsers() {
+ const query = $('adminUserSearch').value.trim().toLocaleLowerCase('pt');
+ const rows = [...$('userManagerList').querySelectorAll('[data-account-search]')];
+ for (const row of rows) row.hidden = !row.dataset.accountSearch.toLocaleLowerCase('pt').includes(query);
+ $('adminUserSearchEmpty').hidden = !query || rows.some(row => !row.hidden);
+}
+$('adminUserSearch').addEventListener('input', filterAdminUsers);
+$('adminDialog').addEventListener('close', () => {
+ $('adminUserSearch').value = '';
+ filterAdminUsers();
+});
+$('userManagerList').addEventListener('click', async event => {
+ const button = event.target.closest('[data-delete-account]');
+ if (!button || button.disabled || !canPermission('users')) return;
+ if (!confirm('Eliminar a conta ' + button.dataset.accountName + '? O acesso será retirado e o histórico ficará disponível.')) return;
+ button.disabled = true;
+ try {
+  const {error} = await client.rpc('gestock_delete_account', {p_user:button.dataset.deleteAccount});
+  if (error) throw error;
+  await loadAdminPanel();
+  notify('Utilizador eliminado.', 'success');
+ } catch(error) {
+  notify(error.message);
+ } finally {
+  button.disabled = false;
+ }
 });

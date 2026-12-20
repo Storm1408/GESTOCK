@@ -37,7 +37,7 @@ window.addEventListener('focus',refreshAccessStatus);
 function renderBlockUsers() {
   const q = document.getElementById('blockSearch').value.trim().toLocaleLowerCase('pt');
   const filter = document.getElementById('blockFilter').value;
-  const selected = blockUsers.filter(u => (!q || String(u.email||u.user_id).toLocaleLowerCase('pt').includes(q)) && (!filter || u.blocked === (filter === 'blocked')));
+  const selected = blockUsers.filter(u => u.reason!=='Conta eliminada' && (!q || String(u.email||u.user_id).toLocaleLowerCase('pt').includes(q)) && (!filter || u.blocked === (filter === 'blocked')));
   document.getElementById('blockUserList').innerHTML = selected.map(u => `<div class="block-user-row"><div class="block-user-info"><strong>${escapeHtml(u.email||u.user_id)}</strong><small>${roleName(u.role,u.job_title)}${u.user_id===session?.user.id?' · A tua conta':''}</small>${u.blocked&&u.reason?`<p>${escapeHtml(u.reason)}</p>`:''}</div><span class="access-badge ${u.blocked?'blocked':'active'}">${u.blocked?'Bloqueado':'Ativo'}</span><button type="button" class="btn ${u.blocked?'btn-secondary':'btn-block'}" data-block-user="${escapeHtml(u.user_id)}" ${u.user_id===session?.user.id?'disabled title="Não podes bloquear a tua própria conta"':''}>${u.blocked?'Desbloquear':'Bloquear'}</button></div>`).join('') || '<p class="muted">Sem utilizadores para os filtros selecionados.</p>';
 }
 async function loadBlockUsers() {

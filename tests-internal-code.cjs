@@ -34,5 +34,15 @@ module.exports=async({db,as,plan,product})=>{
  await as('dev','select gestock_restore($1)',[archived.id]);
  assert.equal(await code(next),2);
  assert.equal(await code(replacement),3);
+ await db.exec(fs.readFileSync('supabase/migrations/20261220173446_gestock_reuse_archived_material_name.sql','utf8'));
+ const original=await product('Nome reutilizável');
+ await assert.rejects(()=>product('Nome reutilizável'),e=>e.code==='23505');
+ await as('dev','select gestock_archive_material($1)',[original]);
+ const entryToRestore=(await as('dev','select gestock_bin() data'))[0].data.find(x=>x.kind==='material'&&x.name.includes('Nome reutilizável'));
+ const newMaterial=await product('Nome reutilizável');
+ assert.notEqual(newMaterial,original);
+ await assert.rejects(()=>as('dev','select gestock_restore($1)',[entryToRestore.id]),/material ativo com o mesmo nome e marca/);
+ await as('dev','select gestock_archive_material($1)',[newMaterial]);
+ await as('dev','select gestock_restore($1)',[entryToRestore.id]);
  console.log('Internal code allocation, reuse and restore passed.');
 };
