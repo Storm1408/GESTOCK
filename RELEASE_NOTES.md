@@ -1,3 +1,7 @@
+# Gestock 1.4.8
+
+- Corrige o alinhamento em Administração → Utilizadores. Os dados da conta ficam numa linha própria e os comandos ajustam-se à largura da janela.
+
 # Gestock 1.4.7
 
 - Pesquisa por nome, marca e número interno na Gestão de Material e nos dois inventários.

@@ -325,3 +325,18 @@ form[data-operation="product"] .form-hint { grid-column:1/-1; color:var(--muted)
 #trashPanel .recycle-delete { background: #b91535; border-color: #b91535; color: white; }
 #trashPanel .recycle-delete:hover:not(:disabled) { background: #9c102c; }
 #trashPanel .recycle-row > div { flex: 1; }
+
+#adminUsersPanel #userManagerList .group-manager-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 0;
+}
+#userManagerList .account-controls {
+  min-width: 0;
+}
+#userManagerList .account-controls :is(input, select, button) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
