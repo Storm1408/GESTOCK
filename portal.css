@@ -354,10 +354,66 @@ dialog button.dialog-close {
   border-radius: 50%;
   background: #b91535;
   color: #fff;
-  font: 700 23px/1 "Segoe UI", sans-serif;
   cursor: pointer;
+}
+dialog button.dialog-close > span {
+  position: relative;
+  inline-size: 16px;
+  block-size: 16px;
+  font-size: 0;
+}
+dialog button.dialog-close > span::before,
+dialog button.dialog-close > span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  inline-size: 16px;
+  block-size: 3px;
+  margin: auto;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+dialog button.dialog-close > span::after {
+  transform: rotate(-45deg);
 }
 dialog button.dialog-close:hover {
   background: #94122c;
   border-color: #94122c;
 }
+
+#userManagerList [data-save-username] { background:#16713d; border-color:#16713d; color:white; }
+#userManagerList [data-save-username]:hover:not(:disabled) { background:#105931; }
+#userManagerList [data-delete-account] { background:#bb2026; border-color:#bb2026; color:white; }
+#userManagerList [data-delete-account]:hover:not(:disabled) { background:#95181d; }
+
+#ordersDialog .btn[data-new] { background:#16713d; border-color:#16713d; color:white; }
+#ordersDialog .btn[data-new]:hover:not(:disabled) { background:#105931; border-color:#105931; }
+
+#ordersDialog .btn[data-edit] { background:#235ba6; border-color:#235ba6; color:white; }
+#ordersDialog .btn[data-edit]:hover:not(:disabled) { background:#1b477f; border-color:#1b477f; }
+#ordersDialog .btn[data-pdf] { background:#16713d; border-color:#16713d; color:white; }
+#ordersDialog .btn[data-pdf]:hover:not(:disabled) { background:#105931; border-color:#105931; }
+#ordersDialog .btn[data-archive] { background:#bb2026; border-color:#bb2026; color:white; }
+#ordersDialog .btn[data-archive]:hover:not(:disabled) { background:#95181d; border-color:#95181d; }
+
+#historyDetails .history-details { margin-top: 0; }
+
+#historyDetails .history-detail-heading { margin-bottom: 12px; }
+#historyDetails .btn[data-history-close] { background:#bb2026; border-color:#bb2026; color:white; }
+#historyDetails .btn[data-history-close]:hover { background:#95181d; border-color:#95181d; }
+
+#adminUsersPanel #newUserBtn { background:#16713d; border-color:#16713d; color:white; }
+#adminUsersPanel #newUserBtn:hover:not(:disabled) { background:#105931; border-color:#105931; }
+
+#userManagerList [data-username-input]:focus-visible {
+  outline: 2px solid #ff3c4a;
+  outline-offset: -2px;
+}
+
+#vehicleForm .btn { background:#16713d; border-color:#16713d; color:white; }
+#vehicleForm .btn:hover:not(:disabled) { background:#105931; border-color:#105931; }
+#adminVehiclesPanel .btn[data-vehicle-edit] { background:#235ba6; border-color:#235ba6; color:white; }
+#adminVehiclesPanel .btn[data-vehicle-edit]:hover:not(:disabled) { background:#1b477f; border-color:#1b477f; }
+#adminVehiclesPanel .btn[data-vehicle-delete] { background:#bb2026; border-color:#bb2026; color:white; }
+#adminVehiclesPanel .btn[data-vehicle-delete]:hover:not(:disabled) { background:#95181d; border-color:#95181d; }

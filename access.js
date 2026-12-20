@@ -37,22 +37,27 @@ window.addEventListener('focus',refreshAccessStatus);
 function renderBlockUsers() {
   const q = document.getElementById('blockSearch').value.trim().toLocaleLowerCase('pt');
   const filter = document.getElementById('blockFilter').value;
-  const selected = blockUsers.filter(u => u.reason!=='Conta eliminada' && (!q || String(u.email||u.user_id).toLocaleLowerCase('pt').includes(q)) && (!filter || u.blocked === (filter === 'blocked')));
-  document.getElementById('blockUserList').innerHTML = selected.map(u => `<div class="block-user-row"><div class="block-user-info"><strong>${escapeHtml(u.email||u.user_id)}</strong><small>${roleName(u.role,u.job_title)}${u.user_id===session?.user.id?' · A tua conta':''}</small>${u.blocked&&u.reason?`<p>${escapeHtml(u.reason)}</p>`:''}</div><span class="access-badge ${u.blocked?'blocked':'active'}">${u.blocked?'Bloqueado':'Ativo'}</span><button type="button" class="btn ${u.blocked?'btn-secondary':'btn-block'}" data-block-user="${escapeHtml(u.user_id)}" ${u.user_id===session?.user.id?'disabled title="Não podes bloquear a tua própria conta"':''}>${u.blocked?'Desbloquear':'Bloquear'}</button></div>`).join('') || '<p class="muted">Sem utilizadores para os filtros selecionados.</p>';
+  const selected = blockUsers.filter(u => u.reason!=='Conta eliminada' && (!q || String(u.username||'').toLocaleLowerCase('pt').includes(q)) && (!filter || u.blocked === (filter === 'blocked')));
+  document.getElementById('blockUserList').innerHTML = selected.map(u => `<div class="block-user-row"><div class="block-user-info"><strong>${escapeHtml(u.username||'Username indisponível')}</strong><small>${roleName(u.role,u.job_title)}${u.user_id===session?.user.id?' · A tua conta':''}</small>${u.blocked&&u.reason?`<p>${escapeHtml(u.reason)}</p>`:''}</div><span class="access-badge ${u.blocked?'blocked':'active'}">${u.blocked?'Bloqueado':'Ativo'}</span><button type="button" class="btn ${u.blocked?'btn-secondary':'btn-block'}" data-block-user="${escapeHtml(u.user_id)}" ${u.user_id===session?.user.id?'disabled title="Não podes bloquear a tua própria conta"':''}>${u.blocked?'Desbloquear':'Bloquear'}</button></div>`).join('') || '<p class="muted">Sem utilizadores para os filtros selecionados.</p>';
 }
 async function loadBlockUsers() {
   if (!isAdmin() || !client) return;
   const account = session.user.id;
   const message = document.getElementById('blockMessage');
   message.textContent = 'A carregar utilizadores…';
-  const [{data,error},titles] = await Promise.all([client.rpc('spawnvault_list_user_access'),client.rpc('gestock_job_titles')]);
+  const [{data,error},titles,accounts] = await Promise.all([client.rpc('spawnvault_list_user_access'),client.rpc('gestock_job_titles'),client.from('spawnvault_accounts').select('user_id,username')]);
   if (!isAdmin() || session?.user.id !== account) return;
   if (error) {
     blockUsers=[]; document.getElementById('blockUserList').textContent='';
     message.textContent = accessMigrationMissing(error) ? 'Bloqueios ainda não ativados. Aplica o ficheiro supabase/migration_v23_access.sql no Supabase.' : `Não foi possível carregar os utilizadores: ${error.message}`;
     return;
   }
-  if(titles.error)throw titles.error;blockUsers=(data||[]).map(u=>({...u,job_title:titles.data?.[u.user_id]}));message.textContent='';renderBlockUsers();
+  if(titles.error)throw titles.error;
+  if(accounts.error)throw accounts.error;
+  const usernames = new Map((accounts.data||[]).map(user=>[user.user_id,user.username]));
+  blockUsers=(data||[]).map(u=>({...u,username:usernames.get(u.user_id),job_title:titles.data?.[u.user_id]}));
+  message.textContent='';
+  renderBlockUsers();
 }
 document.addEventListener('admin-tab-selected',event=>{
   if(event.target.id==='adminBlocksTab') loadBlockUsers().catch(error=>{document.getElementById('blockMessage').textContent=error.message;});
@@ -67,7 +72,7 @@ document.getElementById('blockUserList').addEventListener('click',event=>{
   document.getElementById('blockUserForm').reset();
   document.getElementById('blockDialogTitle').textContent=label;
   document.getElementById('confirmBlockUser').textContent=label;
-  document.getElementById('blockTargetEmail').textContent=user.email||user.user_id;
+  document.getElementById('blockTargetEmail').textContent=user.username||'Username indisponível';
   document.getElementById('blockReasonLabel').hidden=!blockTarget.blocked;
   document.getElementById('blockExplanation').textContent=blockTarget.blocked?'O acesso à aplicação será suspenso. A conta, os dados e as permissões serão mantidos.':'O utilizador voltará a poder aceder à aplicação com as mesmas permissões.';
   document.getElementById('blockActionMessage').textContent='';

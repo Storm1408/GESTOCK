@@ -30,7 +30,7 @@
   let body='';
   $('stockDialog').dataset.page=page;
   if(page==='history'){
-   body='<h3>As tuas últimas saídas</h3><p>Até 50 saídas registadas pela tua conta, da mais recente para a mais antiga.</p>'+table(['Data e hora','Veículo','Detalhes'],s.history.map(h=>`<tr data-history-row="${esc(h.id)}"><td>${esc(new Date(h.created_at).toLocaleString('pt-PT'))}</td><td>${esc(h.vehicle)}</td><td><button type="button" class="btn btn-secondary lot-icon-button" data-history-view="${esc(h.id)}" aria-expanded="false" aria-controls="historyDetails" aria-label="Ver materiais da saída de ${esc(new Date(h.created_at).toLocaleString('pt-PT'))}" title="Ver materiais">${svg.eye}</button></td></tr>`))+'<section id="historyDetails" class="history-details" hidden aria-live="polite"></section>';
+   body='<h3>As tuas últimas saídas</h3><p>Até 50 saídas registadas pela tua conta, da mais recente para a mais antiga.</p>'+table(['Data e hora','Veículo','Detalhes'],s.history.map(h=>`<tr data-history-row="${esc(h.id)}"><td>${esc(new Date(h.created_at).toLocaleString('pt-PT'))}</td><td>${esc(h.vehicle)}</td><td><button type="button" class="btn btn-secondary lot-icon-button" data-history-view="${esc(h.id)}" aria-expanded="false" aria-label="Ver materiais da saída de ${esc(new Date(h.created_at).toLocaleString('pt-PT'))}" title="Ver materiais">${svg.eye}</button></td></tr>`));
   }else if(page==='medical'){
    body=`<h3>Dar saída de material</h3><p>Uma saída corresponde a um único veículo. Adiciona os materiais e confirma a saída.</p>`;
    if(can('consume')) body+=`<form id="issueForm"><fieldset class="vehicle-checklist"><legend>Seleciona um veículo</legend>${s.vehicles.map(v=>`<label class="vehicle-choice"><input type="radio" name="vehicle" value="${esc(v.id)}" required><span>${esc(v.name)}</span></label>`).join('')||'<p>Não há veículos disponíveis. Contacta um administrador.</p>'}</fieldset><div class="issue-picker-row">${picker()}${quantity('quantity')}<button type="button" class="btn" data-add-cart>Adicionar</button></div><div id="issueCart">${cartHTML()}</div><button type="submit" class="btn btn-primary" ${!s.vehicles.length?'disabled':''}>Confirmar</button></form>`;
@@ -311,6 +311,13 @@
   }).slice(0,12):[];
   list.innerHTML=matches.map(p=>`<button type="button" role="option" data-pick="${esc(p.id)}">${photo(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.brand)}</small></span></button>`).join('')||'<p>Sem materiais encontrados.</p>';list.hidden=!terms.length;input.setAttribute('aria-expanded',String(terms.length>0));
  });
+ function closeHistoryDetails() {
+  const button = $('stockContent').querySelector('[data-history-view][aria-expanded=true]');
+  $('historyDetails')?.remove();
+  button?.setAttribute('aria-expanded', 'false');
+  button?.removeAttribute('aria-controls');
+  return button;
+ }
  $('stockContent').addEventListener('click',async e=>{try{
   if(busy)return;
   const editSupplier=e.target.closest('[data-edit-supplier]');
@@ -346,8 +353,35 @@
    openProductEditor(plan, materialPlanForm(data.planning.products.find(p=>p.id===plan.dataset.materialPlan)));
    return;
   }
-  const history=e.target.closest('[data-history-view]');if(history){const h=data.history.find(x=>x.id===history.dataset.historyView);if(!h)return;document.querySelectorAll('[data-history-view]').forEach(b=>b.setAttribute('aria-expanded',String(b===history)));const details=$('historyDetails');details.hidden=false;details.innerHTML=`<div class="history-detail-heading"><h3>${esc(h.vehicle)} · ${esc(new Date(h.created_at).toLocaleString('pt-PT'))}</h3><button type="button" class="btn btn-secondary" data-history-close>Fechar detalhes</button></div>${table(['Material','Marca','Quantidade'],h.lines.map(l=>`<tr><td>${esc(l.name)}</td><td>${esc(l.brand)}</td><td>${l.quantity}</td></tr>`))}`;details.scrollIntoView({block:'nearest'});return;}
-  if(e.target.closest('[data-history-close]')){const button=document.querySelector('[data-history-view][aria-expanded=true]');$('historyDetails').hidden=true;button?.setAttribute('aria-expanded','false');button?.focus();return;}
+  const historyButton = e.target.closest('[data-history-view]');
+  if (historyButton) {
+   const issue = data.history.find(entry => entry.id === historyButton.dataset.historyView);
+   const issueRow = historyButton.closest('[data-history-row]');
+   if (!issue || !issueRow) return;
+
+   closeHistoryDetails();
+   const detailsRow = issueRow.parentElement.insertRow(issueRow.sectionRowIndex + 1);
+   detailsRow.id = 'historyDetails';
+   const cell = detailsRow.insertCell();
+   cell.colSpan = issueRow.cells.length;
+   cell.innerHTML = `<section class="history-details">
+    <div class="history-detail-heading">
+     <h3>${esc(issue.vehicle)} · ${esc(new Date(issue.created_at).toLocaleString('pt-PT'))}</h3>
+     <button type="button" class="btn btn-secondary" data-history-close>Fechar detalhes</button>
+    </div>
+    ${table(['Material','Marca','Quantidade'], issue.lines.map(line =>
+     `<tr><td>${esc(line.name)}</td><td>${esc(line.brand)}</td><td>${line.quantity}</td></tr>`
+    ))}
+   </section>`;
+   historyButton.setAttribute('aria-expanded', 'true');
+   historyButton.setAttribute('aria-controls', detailsRow.id);
+   detailsRow.scrollIntoView({block:'nearest'});
+   return;
+  }
+  if (e.target.closest('[data-history-close]')) {
+   closeHistoryDetails()?.focus();
+   return;
+  }
   const removeLot=e.target.closest('[data-remove-lot]');if(removeLot){const where=removeLot.dataset.removeLocation;if(!canRemove(where))throw Error('Sem permissão para eliminar lotes neste local.');const b=data.batches.find(x=>x.id===removeLot.dataset.removeLot),p=product(b.product_id);$('stockCorrectionEditor').innerHTML=`<h3>Eliminar lote ${esc(b.lot)}</h3><p>${esc(p.name)} · ${where==='medical'?'Posto Médico':'Armazém de Saúde'} · ${b[where]} unidades. Os restantes lotes e o stock do outro local são preservados.</p><form id="removeLotForm"><input type="hidden" name="p_batch" value="${esc(b.id)}"><input type="hidden" name="p_location" value="${where}"><input type="hidden" name="p_expected" value="${b[where]}"><label>Motivo da eliminação<input name="p_reason" minlength="3" maxlength="300" required placeholder="Ex.: Lote danificado ou retirado"></label><button class="btn lot-remove-button">Eliminar lote deste local</button></form>`;$('stockCorrectionEditor').scrollIntoView({block:'nearest'});return;}
   const pick=e.target.closest('[data-pick]');if(pick){const box=pick.closest('.material-picker'),p=product(pick.dataset.pick);box.querySelector('[name=p_product]').value=p.id;box.querySelector('[data-product-search]').value=(p.brand ? p.name+' · '+p.brand : p.name);box.querySelector('[data-product-search]').setAttribute('aria-expanded','false');box.querySelector('.material-suggestions').hidden=true;box.querySelector('.selection-hint').textContent='Material selecionado.';return;}
   if(e.target.closest('[data-add-cart]')){const form=$('issueForm'),id=selected(form),q=readQuantity(form.querySelector('[name=quantity]'));if(cart.some(l=>l.product===id))throw Error('O material já está nesta saída. Remove-o para alterar a quantidade.');invalidProducts.delete(id);cart.push({product:id,quantity:q});$('issueCart').innerHTML=cartHTML();$('stockStatus').textContent=roleName(data.role,sessionTitle);form.querySelector('.selection-hint').textContent='Seleciona um dos materiais sugeridos.';form.querySelector('[name=p_product]').value='';form.querySelector('[data-product-search]').value='';form.querySelector('[name=quantity]').value='';return;}

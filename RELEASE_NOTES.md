@@ -1,3 +1,11 @@
+# Gestock 1.4.10
+
+- Histórico com detalhes imediatamente abaixo da saída selecionada e botão de fecho destacado.
+- Cores dos botões de Utilizadores, Veículos e Encomendas ajustadas à ação.
+- X de fecho maior e centrado e contorno do campo Username corrigido.
+- Gerir grupos retirado da Administração e lista de Bloqueios com usernames em vez de emails.
+- Reutilização do username e do número mecanográfico de contas eliminadas, preservando o histórico.
+
 # Gestock 1.4.9
 
 - Configurar e Editar abrem imediatamente abaixo do material selecionado.
