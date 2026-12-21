@@ -222,5 +222,13 @@ await assert.rejects(()=>as('dev',correct,[lots[0].id,'A','D','Erro de registo']
 const corrected=(await db.query('select lot,central::int,medical::int from gestock_batches where id=$1',[lots[0].id])).rows[0];
 assert.deepEqual(corrected,{lot:'C',central:10,medical:3});
 assert((await db.query("select item_name from item_audit where action='stock:CORRECT_LOT'")).rows[0].item_name.includes('A → C'));
+await db.exec(fs.readFileSync('supabase/migrations/20261221011855_gestock_optional_expiry.sql','utf8'));
+const noExpiry=await product('Sem data de validade');
+await as('dev',"select gestock_transfer('receive',$1,10)",[noExpiry]);
+await as('dev',"select gestock_transfer('receive',$1,3,'  ',null)",[noExpiry]);
+await as('dev',"select gestock_transfer('replenish',$1,4)",[noExpiry]);
+const undated=(await db.query("select lot,expiry::text,central::int,medical::int from gestock_batches where product_id=$1",[noExpiry])).rows;
+assert.deepEqual(undated,[{lot:'SEM LOTE',expiry:'infinity',central:9,medical:4}]);
+await assert.rejects(()=>as('dev',"select gestock_transfer('receive',$1,1,'L','2000-01-01')",[noExpiry]),/Validade inválida/);
 console.log('Gestock 1.4.1 SQL passed: suppliers, scoped access, alert thresholds, ordered atomic restock and safe retries.');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,3 +1,9 @@
+# Gestock 1.4.12
+
+- Janela de Entrada de material mais alta, com mais sugestões visíveis.
+- Lote opcional, registado como SEM LOTE quando vazio.
+- Validade opcional, apresentada como Sem validade nos inventários e relatórios.
+
 # Gestock 1.4.11
 
 - Redefinição da palavra-passe por número mecanográfico, com troca obrigatória no próximo login.

@@ -417,3 +417,10 @@ dialog button.dialog-close:hover {
 #adminVehiclesPanel .btn[data-vehicle-edit]:hover:not(:disabled) { background:#1b477f; border-color:#1b477f; }
 #adminVehiclesPanel .btn[data-vehicle-delete] { background:#bb2026; border-color:#bb2026; color:white; }
 #adminVehiclesPanel .btn[data-vehicle-delete]:hover:not(:disabled) { background:#95181d; border-color:#95181d; }
+
+#stockDialog[data-page="receive"] {
+  height: min(760px, calc(100dvh - 40px));
+}
+#stockDialog[data-page="receive"] .material-suggestions {
+  max-height: clamp(180px, calc(100dvh - 300px), 510px);
+}
